@@ -1,0 +1,2555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>J.E.E.V.I.S. Final — Iron Man Style JEE & Board AI Companion</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@600;700;800;900&display=swap');
+
+    :root {
+      --bg-deep: #040914;
+      --bg-panel: rgba(9, 20, 40, 0.82);
+      --cyan: #00e5ff;
+      --gold: #ffb300;
+      --border-hud: rgba(0, 229, 255, 0.25);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-deep);
+      color: #e2f1ff;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(0, 229, 255, 0.11), transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(255, 179, 0, 0.08), transparent 45%),
+        linear-gradient(rgba(0, 229, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 229, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    .font-hud { font-family: 'Orbitron', 'Inter', sans-serif; }
+
+    .hud-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-hud);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 0 24px rgba(0, 229, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .hud-glow {
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.35);
+    }
+
+    @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes spinReverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+    @keyframes reactorPulse {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 10px #00e5ff); }
+      50% { transform: scale(1.06); filter: drop-shadow(0 0 22px #00e5ff); }
+    }
+    @keyframes speakingWave {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1.25); }
+    }
+    @keyframes pinPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 179, 0, 0.7); }
+      70% { box-shadow: 0 0 0 10px rgba(255, 179, 0, 0); }
+    }
+
+    .ring-spin { animation: spinSlow 18s linear infinite; transform-origin: center; }
+    .ring-spin-rev { animation: spinReverse 12s linear infinite; transform-origin: center; }
+    .reactor-idle { animation: reactorPulse 3.2s ease-in-out infinite; }
+    .reactor-speaking { animation: reactorPulse 0.55s ease-in-out infinite; }
+    .reactor-speaking .ring-spin { animation-duration: 3s; }
+    .reactor-speaking .ring-spin-rev { animation-duration: 2s; }
+
+    .wave-bar {
+      width: 4px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #00e5ff;
+      transition: transform 0.15s ease;
+    }
+    .wave-active .wave-bar { animation: speakingWave 0.5s ease-in-out infinite; }
+    .wave-active .wave-bar:nth-child(2) { animation-delay: 0.1s; }
+    .wave-active .wave-bar:nth-child(3) { animation-delay: 0.2s; }
+    .wave-active .wave-bar:nth-child(4) { animation-delay: 0.3s; }
+    .wave-active .wave-bar:nth-child(5) { animation-delay: 0.15s; }
+
+    .pin-dot {
+      animation: pinPulse 2s infinite;
+      transition: transform 0.18s ease, background-color 0.18s ease;
+    }
+    .pin-dot:hover, .pin-dot.pin-active {
+      transform: translate(-50%, -50%) scale(1.22);
+    }
+
+    .breath-circle {
+      transition: transform 4s ease-in-out, box-shadow 4s ease-in-out;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(4, 9, 20, 0.6); }
+    ::-webkit-scrollbar-thumb { background: rgba(0, 229, 255, 0.32); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(0, 229, 255, 0.55); }
+  </style>
+</head>
+<body class="antialiased selection:bg-cyan-400/30 selection:text-cyan-100">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 rounded-xl border border-cyan-400/40 bg-slate-900/95 px-4 py-3 text-sm font-medium text-cyan-100 shadow-lg backdrop-blur-md">
+    <i data-lucide="sparkles" class="h-4 w-4 text-amber-400"></i>
+    <span id="toastText">Ready, Boss!</span>
+  </div>
+
+  <!-- Voice & AI Settings Modal -->
+  <div id="voiceSettingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+    <div class="hud-panel w-full max-w-md rounded-2xl p-5">
+      <div class="mb-4 flex items-center justify-between border-b border-cyan-500/20 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="h-5 w-5 text-cyan-300"></i>
+          <h3 class="font-hud text-sm font-bold text-cyan-200">J.E.E.V.I.S. VOICE & AI SETTINGS</h3>
+        </div>
+        <button id="closeVoiceSettingsBtn" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 text-xs">
+        <div>
+          <label class="mb-1.5 block font-semibold text-slate-300">Select Male Voice (Browser TTS)</label>
+          <select id="voiceSelectDropdown" class="w-full rounded-xl border border-cyan-500/30 bg-slate-900 px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="mb-1 flex justify-between font-semibold text-slate-300">
+              <span>Speed</span><span id="rateValLabel" class="text-cyan-300">1.03x</span>
+            </label>
+            <input id="voiceRateRange" type="range" min="0.8" max="1.3" step="0.05" value="1.03" class="w-full accent-cyan-400" />
+          </div>
+          <div>
+            <label class="mb-1 flex justify-between font-semibold text-slate-300">
+              <span>Pitch (Deep Male)</span><span id="pitchValLabel" class="text-cyan-300">0.92</span>
+            </label>
+            <input id="voicePitchRange" type="range" min="0.7" max="1.15" step="0.02" value="0.92" class="w-full accent-cyan-400" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="testModalVoiceBtn" class="rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-2 font-bold text-amber-200 hover:bg-amber-500/30">
+            🔊 Test Voice
+          </button>
+          <button id="saveVoiceSettingsBtn" class="rounded-xl bg-cyan-500 px-4 py-2 font-bold text-slate-950 hover:bg-cyan-400">
+            Save & Close
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top HUD Navigation Bar -->
+  <header class="sticky top-0 z-40 border-b border-cyan-500/20 bg-slate-950/85 backdrop-blur-md">
+    <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-cyan-400/50 bg-cyan-950/60 hud-glow">
+          <div class="h-4 w-4 rounded-full bg-cyan-300 shadow-[0_0_12px_#00e5ff]"></div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-hud text-base font-extrabold tracking-wider text-cyan-300 sm:text-lg">J.E.E.V.I.S.</h1>
+            <span class="whitespace-nowrap shrink-0 rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">FINAL • 11 & 12</span>
+          </div>
+          <p class="hidden text-[11px] text-slate-400 sm:block">Instant Topic Precision • Zero Repeat • Iron Man Voice AI</p>
+        </div>
+      </div>
+
+      <!-- Desktop Tabs -->
+      <nav class="hidden items-center gap-1 rounded-xl border border-cyan-500/20 bg-slate-900/70 p-1 md:flex" aria-label="Main navigation">
+        <button data-tab="chat" class="nav-btn flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition">
+          <i data-lucide="bot" class="h-3.5 w-3.5"></i> Ask JEEVIS
+        </button>
+        <button data-tab="topics" class="nav-btn flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition">
+          <i data-lucide="book-open" class="h-3.5 w-3.5"></i> PCM Story Vault
+        </button>
+        <button data-tab="stress" class="nav-btn flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition">
+          <i data-lucide="heart-pulse" class="h-3.5 w-3.5"></i> Stress Buster
+        </button>
+        <button data-tab="quiz" class="nav-btn flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition">
+          <i data-lucide="zap" class="h-3.5 w-3.5"></i> 60s Revision Quiz
+        </button>
+      </nav>
+
+      <!-- Right Status & Voice Controls -->
+      <div class="flex items-center gap-2">
+        <div class="hidden items-center gap-1.5 rounded-lg border border-amber-400/30 bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-300 sm:flex">
+          <i data-lucide="flame" class="h-3.5 w-3.5 text-amber-400"></i>
+          <span id="xpBadge">0 XP</span>
+        </div>
+        <button id="toggleAutoSpeakBtn" title="Toggle Male Voice Auto-Speak" class="flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25">
+          <i data-lucide="volume-2" class="h-3.5 w-3.5"></i>
+          <span id="autoSpeakLabel">Studio Audio: ON</span>
+        </button>
+        <button id="openVoiceSettingsBtn" title="Voice Settings" class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/80 text-slate-300 transition hover:border-cyan-400/50 hover:text-cyan-200">
+          <i data-lucide="sliders-horizontal" class="h-4 w-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation Strip -->
+    <div class="flex items-center justify-around border-t border-cyan-500/15 bg-slate-950/90 px-2 py-1.5 md:hidden">
+      <button data-tab="chat" class="nav-btn-mob flex flex-col items-center gap-0.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold">
+        <i data-lucide="bot" class="h-4 w-4"></i> JEEVIS
+      </button>
+      <button data-tab="topics" class="nav-btn-mob flex flex-col items-center gap-0.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold">
+        <i data-lucide="book-open" class="h-4 w-4"></i> PCM
+      </button>
+      <button data-tab="stress" class="nav-btn-mob flex flex-col items-center gap-0.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold">
+        <i data-lucide="heart-pulse" class="h-4 w-4"></i> Chill
+      </button>
+      <button data-tab="quiz" class="nav-btn-mob flex flex-col items-center gap-0.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold">
+        <i data-lucide="zap" class="h-4 w-4"></i> Quiz
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="mx-auto max-w-6xl px-4 py-5">
+
+    <!-- ==================== TAB 1: ASK JEEVIS ==================== -->
+    <section id="view-chat" class="tab-view grid grid-cols-1 gap-5 lg:grid-cols-12">
+
+      <!-- Left Column: Arc Reactor HUD & Instant Voice Controls -->
+      <div class="flex flex-col gap-4 lg:col-span-4">
+        <div class="hud-panel relative overflow-hidden rounded-2xl p-5 text-center">
+          <div class="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-widest text-cyan-400/80">
+            <span id="jarvisStatusBadge" class="flex items-center gap-1.5">
+              <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span> ONLINE • READY BOSS
+            </span>
+            <span class="text-amber-300" id="rankBadge">MARK-I CADET</span>
+          </div>
+
+          <!-- Interactive SVG Arc Reactor -->
+          <div class="my-2 flex flex-col items-center justify-center">
+            <button id="reactorSpeakBtn" title="Tap to activate or stop J.E.E.V.I.S." class="group relative flex h-32 w-32 items-center justify-center rounded-full focus:outline-none">
+              <svg id="arcReactorSvg" viewBox="0 0 200 200" class="h-32 w-32 reactor-idle">
+                <defs>
+                  <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#ffffff" />
+                    <stop offset="45%" stop-color="#00e5ff" />
+                    <stop offset="100%" stop-color="#0284c7" stop-opacity="0.1" />
+                  </radialGradient>
+                </defs>
+                <circle cx="100" cy="100" r="90" fill="none" stroke="#00e5ff" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="14 8" class="ring-spin" />
+                <circle cx="100" cy="100" r="74" fill="none" stroke="#ffb300" stroke-opacity="0.55" stroke-width="2.5" stroke-dasharray="28 12 6 12" class="ring-spin-rev" />
+                <circle cx="100" cy="100" r="56" fill="none" stroke="#38bdf8" stroke-opacity="0.7" stroke-width="3" stroke-dasharray="8 6" class="ring-spin" />
+                <circle cx="100" cy="100" r="38" fill="url(#coreGlow)" />
+                <polygon points="100,72 124,114 76,114" fill="none" stroke="#e0f2fe" stroke-width="2.5" stroke-opacity="0.9" />
+              </svg>
+            </button>
+
+            <!-- Audio Wave Visualizer -->
+            <div id="audioWave" class="mt-1.5 flex h-5 items-center justify-center gap-1.5 opacity-60">
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+            </div>
+            <p id="voiceCaptionTicker" class="mt-1 line-clamp-2 min-h-[28px] px-2 text-[11px] text-cyan-200/80">Bolo ya likho Boss — jo topic puchoge, turant sirf wahi detail me samjhaunga!</p>
+          </div>
+
+          <!-- Voice Action Buttons -->
+          <div class="mt-2 grid grid-cols-2 gap-2">
+            <button id="micBtn" class="flex items-center justify-center gap-1.5 rounded-xl border border-cyan-400/60 bg-cyan-500/25 px-3 py-2 text-xs font-bold text-cyan-50 transition hover:bg-cyan-500/40">
+              <i data-lucide="mic" class="h-4 w-4"></i> <span id="micBtnText">Bol Ke Pucho</span>
+            </button>
+            <button id="stopSpeechBtn" class="flex items-center justify-center gap-1.5 rounded-xl border border-rose-400/35 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-200 transition hover:bg-rose-500/25">
+              <i data-lucide="square" class="h-3.5 w-3.5"></i> Stop Voice
+            </button>
+          </div>
+          <button id="quickVoiceTestBtn" class="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-500/15 px-3 py-1.5 text-[11px] font-extrabold text-amber-200 transition hover:bg-amber-500/30">
+            <i data-lucide="volume-2" class="h-3.5 w-3.5"></i> <span id="voiceActiveName">🔊 Play J.E.E.V.I.S. Male Voice</span>
+          </button>
+
+          <!-- Mic Language Toggle -->
+          <div class="mt-2.5 flex items-center justify-between rounded-lg border border-slate-700/80 bg-slate-900/75 px-2.5 py-1.5 text-[11px]">
+            <span class="text-slate-400">Mic Language:</span>
+            <div class="flex gap-1">
+              <button data-miclang="en-IN" class="mic-lang-btn rounded bg-cyan-500/25 px-2 py-0.5 font-bold text-cyan-200">Hinglish (IN)</button>
+              <button data-miclang="hi-IN" class="mic-lang-btn rounded bg-slate-800 px-2 py-0.5 font-semibold text-slate-400">Hindi</button>
+            </div>
+          </div>
+          <div class="mt-2 flex items-center justify-between gap-2 rounded-lg border border-slate-700/80 bg-slate-900/75 px-2.5 py-1.5 text-[11px]">
+            <label class="flex cursor-pointer items-center gap-1.5 text-slate-300">
+              <input id="handsFreeChk" type="checkbox" class="h-3.5 w-3.5 accent-cyan-400 rounded" />
+              <span>Hands-Free Loop</span>
+            </label>
+            <button id="downloadAppBtn" class="rounded bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 font-bold text-emerald-200 hover:bg-emerald-500/35">📥 Open in Chrome</button>
+          </div>
+
+          <!-- Live Mic Transcript Banner -->
+          <div id="liveVoiceBanner" class="mt-2.5 hidden rounded-xl border border-amber-400/40 bg-amber-500/10 p-2.5 text-left text-xs text-amber-100">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-amber-300" id="liveVoiceTitle">🎙️ Sun Raha Hoon...</span>
+              <button id="closeVoiceBanner" class="text-[10px] text-amber-200 underline">Hide</button>
+            </div>
+            <p id="liveVoiceText" class="mt-1 text-[11px] leading-snug text-amber-50"></p>
+          </div>
+
+          <!-- One-Tap Instant Voice Commands -->
+          <div class="mt-3 border-t border-cyan-500/15 pt-2.5 text-left">
+            <div class="mb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+              <span>⚡ Instant Test Commands</span>
+              <span class="text-slate-400">Exact Match</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+              <button data-vcmd="Full Wave Rectifier explain karo" class="vcmd-btn truncate rounded-lg border border-cyan-500/25 bg-slate-900/80 px-2 py-1.5 text-left text-cyan-100 hover:bg-cyan-500/20">⚡ Full Wave Rectifier</button>
+              <button data-vcmd="Bridge Rectifier explain karo" class="vcmd-btn truncate rounded-lg border border-amber-500/25 bg-slate-900/80 px-2 py-1.5 text-left text-amber-100 hover:bg-amber-500/20">🌉 Bridge Rectifier</button>
+              <button data-vcmd="SN1 vs SN2 reaction samjhao" class="vcmd-btn truncate rounded-lg border border-emerald-500/25 bg-slate-900/80 px-2 py-1.5 text-left text-emerald-100 hover:bg-emerald-500/20">🧪 SN1 vs SN2</button>
+              <button data-vcmd="Integration by parts ILATE samjhao" class="vcmd-btn truncate rounded-lg border border-purple-500/25 bg-slate-900/80 px-2 py-1.5 text-left text-purple-100 hover:bg-purple-500/20">📐 ILATE Integration</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Revision Progress Card -->
+        <div class="hud-panel rounded-2xl p-4">
+          <div class="mb-2 flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-300">JEE Mission Progress</h2>
+            <span id="revisedCountText" class="text-xs font-bold text-amber-300">0 / 24 Revised</span>
+          </div>
+          <div class="h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
+            <div id="revisedProgressBar" class="h-full rounded-full bg-gradient-to-r from-cyan-400 to-amber-400 transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <div class="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-lg border border-cyan-500/20 bg-slate-900/70 p-2">
+              <div class="text-[10px] font-semibold text-cyan-300">Physics</div>
+              <div id="statPhy" class="text-sm font-extrabold text-white">0/8</div>
+            </div>
+            <div class="rounded-lg border border-emerald-500/20 bg-slate-900/70 p-2">
+              <div class="text-[10px] font-semibold text-emerald-300">Chemistry</div>
+              <div id="statChem" class="text-sm font-extrabold text-white">0/8</div>
+            </div>
+            <div class="rounded-lg border border-purple-500/20 bg-slate-900/70 p-2">
+              <div class="text-[10px] font-semibold text-purple-300">Maths</div>
+              <div id="statMath" class="text-sm font-extrabold text-white">0/8</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Interactive J.E.E.V.I.S. Chat Terminal -->
+      <div class="hud-panel flex h-[680px] flex-col rounded-2xl lg:col-span-8">
+        <!-- Mode Selector Header -->
+        <div class="border-b border-cyan-500/20 p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Teaching Mode:</span>
+            <div class="flex flex-wrap gap-1.5" id="modeSelector">
+              <button data-mode="comedy" class="mode-pill rounded-full border px-3 py-1 text-xs font-bold transition">😂 Comedy Story</button>
+              <button data-mode="hack" class="mode-pill rounded-full border px-3 py-1 text-xs font-bold transition">⚡ Last-Min Hack</button>
+              <button data-mode="deep" class="mode-pill rounded-full border px-3 py-1 text-xs font-bold transition">🧠 Deep Detail</button>
+              <button data-mode="stress" class="mode-pill rounded-full border px-3 py-1 text-xs font-bold transition">🧘 Stress Buster</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chat Messages Area -->
+        <div id="chatMessages" class="flex-1 space-y-4 overflow-y-auto p-4"></div>
+
+        <!-- Quick Topic Chips -->
+        <div class="border-t border-cyan-500/15 bg-slate-950/40 px-4 py-2">
+          <div class="flex gap-2 overflow-x-auto pb-1 text-xs" id="quickChips">
+            <button data-prompt="Full Wave Rectifier" class="quick-chip shrink-0 rounded-full border border-cyan-500/30 bg-cyan-950/50 px-3 py-1 text-cyan-200 hover:bg-cyan-500/25">⚡ Full Wave Rectifier</button>
+            <button data-prompt="Bridge Rectifier" class="quick-chip shrink-0 rounded-full border border-amber-500/30 bg-amber-950/50 px-3 py-1 text-amber-200 hover:bg-amber-500/25">🌉 Bridge Rectifier</button>
+            <button data-prompt="Half Wave Rectifier" class="quick-chip shrink-0 rounded-full border border-cyan-500/30 bg-cyan-950/50 px-3 py-1 text-cyan-200 hover:bg-cyan-500/25">🔌 Half Wave Rectifier</button>
+            <button data-prompt="Rotational Motion" class="quick-chip shrink-0 rounded-full border border-cyan-500/30 bg-cyan-950/50 px-3 py-1 text-cyan-200 hover:bg-cyan-500/25">🌀 Rotational Motion</button>
+            <button data-prompt="Organic GOC" class="quick-chip shrink-0 rounded-full border border-emerald-500/30 bg-emerald-950/50 px-3 py-1 text-emerald-200 hover:bg-emerald-500/25">🧪 Organic GOC</button>
+            <button data-prompt="VSEPR Theory" class="quick-chip shrink-0 rounded-full border border-emerald-500/30 bg-emerald-950/50 px-3 py-1 text-emerald-200 hover:bg-emerald-500/25">⚛️ VSEPR</button>
+            <button data-prompt="Bayes Theorem" class="quick-chip shrink-0 rounded-full border border-purple-500/30 bg-purple-950/50 px-3 py-1 text-purple-200 hover:bg-purple-500/25">🎲 Bayes Theorem</button>
+            <button data-prompt="x^2 - 5x + 6 = 0" class="quick-chip shrink-0 rounded-full border border-purple-500/30 bg-purple-950/50 px-3 py-1 text-purple-200 hover:bg-purple-500/25">🧮 Solve x²-5x+6=0</button>
+          </div>
+        </div>
+
+        <!-- Input Bar -->
+        <form id="chatForm" class="flex items-center gap-2 border-t border-cyan-500/20 p-3">
+          <button type="button" id="inlineMicBtn" title="Bol ke pucho (Mic)" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-400/40 bg-cyan-500/15 text-cyan-200 transition hover:bg-cyan-500/30">
+            <i data-lucide="mic" class="h-4 w-4"></i>
+          </button>
+          <input id="chatInput" type="text" autocomplete="off" placeholder="Jo topic, doubt ya numerical puchna hai likho/bolo... (e.g. Bridge Rectifier, Zener Diode, SN1, x^2-7x+12=0)" class="flex-1 rounded-xl border border-cyan-500/30 bg-slate-900/90 px-4 py-2.5 text-sm text-white placeholder-slate-400 focus:border-cyan-400 focus:outline-none" />
+          <button type="submit" class="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg transition hover:brightness-110">
+            <span>Send</span>
+            <i data-lucide="send" class="h-4 w-4"></i>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: PCM STORY VAULT ==================== -->
+    <section id="view-topics" class="tab-view hidden space-y-5">
+      <!-- Visual Subject Banner Strip -->
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <button data-banner-subj="Physics" class="banner-subj-card group relative overflow-hidden rounded-2xl border border-cyan-500/35 bg-gradient-to-br from-cyan-950/90 via-slate-900 to-slate-950 p-5 text-left transition hover:border-cyan-300">
+          <div class="flex items-center justify-between">
+            <span class="font-hud text-sm font-extrabold text-cyan-300">⚡ PHYSICS LAB</span>
+            <span class="rounded-full bg-cyan-500/25 px-2.5 py-0.5 text-[10px] font-bold text-cyan-200">8 Core Topics</span>
+          </div>
+          <p class="mt-1.5 text-xs text-slate-300">Rectifiers (Half, Full, Bridge), Zener, Gauss, Rotational, YDSE, Photoelectric</p>
+        </button>
+
+        <button data-banner-subj="Chemistry" class="banner-subj-card group relative overflow-hidden rounded-2xl border border-emerald-500/35 bg-gradient-to-br from-emerald-950/90 via-slate-900 to-slate-950 p-5 text-left transition hover:border-emerald-300">
+          <div class="flex items-center justify-between">
+            <span class="font-hud text-sm font-extrabold text-emerald-300">🧪 CHEMISTRY LAB</span>
+            <span class="rounded-full bg-emerald-500/25 px-2.5 py-0.5 text-[10px] font-bold text-emerald-200">8 Core Topics</span>
+          </div>
+          <p class="mt-1.5 text-xs text-slate-300">GOC, VSEPR, SN1 vs SN2, Aldol, Cannizzaro, Kinetics, Nernst, CFT</p>
+        </button>
+
+        <button data-banner-subj="Maths" class="banner-subj-card group relative overflow-hidden rounded-2xl border border-purple-500/35 bg-gradient-to-br from-purple-950/90 via-slate-900 to-slate-950 p-5 text-left transition hover:border-purple-300">
+          <div class="flex items-center justify-between">
+            <span class="font-hud text-sm font-extrabold text-purple-300">📐 MATHS LAB</span>
+            <span class="rounded-full bg-purple-500/25 px-2.5 py-0.5 text-[10px] font-bold text-purple-200">8 Core Topics</span>
+          </div>
+          <p class="mt-1.5 text-xs text-slate-300">ILATE, Complex Iota, Bayes, Matrices, Vectors 3D, Parabola, Limits, Quadratic</p>
+        </button>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="hud-panel flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-wrap items-center gap-2">
+          <button data-subject="ALL" class="subj-filter rounded-lg border px-3 py-1.5 text-xs font-bold transition">All (24)</button>
+          <button data-subject="Physics" class="subj-filter rounded-lg border px-3 py-1.5 text-xs font-bold transition">⚡ Physics</button>
+          <button data-subject="Chemistry" class="subj-filter rounded-lg border px-3 py-1.5 text-xs font-bold transition">🧪 Chemistry</button>
+          <button data-subject="Maths" class="subj-filter rounded-lg border px-3 py-1.5 text-xs font-bold transition">📐 Maths</button>
+          <span class="mx-1 hidden h-4 w-px bg-cyan-500/30 sm:inline-block"></span>
+          <button data-cls="ALL" class="cls-filter rounded-lg border border-amber-400/40 bg-amber-500/20 px-2.5 py-1 text-xs font-bold text-amber-200 transition">11+12</button>
+          <button data-cls="11" class="cls-filter rounded-lg border border-slate-700 bg-slate-900/70 px-2.5 py-1 text-xs font-semibold text-slate-400 transition">Class 11</button>
+          <button data-cls="12" class="cls-filter rounded-lg border border-slate-700 bg-slate-900/70 px-2.5 py-1 text-xs font-semibold text-slate-400 transition">Class 12</button>
+        </div>
+        <div class="relative w-full sm:w-64">
+          <i data-lucide="search" class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400"></i>
+          <input id="topicSearchInput" type="text" placeholder="Search topic (e.g. Bridge, SN1, Bayes)..." class="w-full rounded-lg border border-cyan-500/25 bg-slate-900/80 py-2 pl-9 pr-3 text-xs text-white placeholder-slate-400 focus:border-cyan-400 focus:outline-none" />
+        </div>
+      </div>
+
+      <!-- Topics Grid -->
+      <div id="topicsGrid" class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"></div>
+
+      <!-- MP Board + NCERT + JEE 2026 10-Step Preparation Checklist -->
+      <div class="hud-panel rounded-2xl p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-hud text-sm font-extrabold text-amber-300">✅ MP BOARD + NCERT + JEE 2026 CHECKLIST</h3>
+            <p class="text-[11px] text-slate-400">Apni Class 11 + 12 preparation track karo (+10 XP har step pe!)</p>
+          </div>
+          <span id="checklistProgressText" class="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">0 / 10 Done</span>
+        </div>
+        <div id="prepChecklistGrid" class="grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: STRESS BUSTER & FOCUS ZONE ==================== -->
+    <section id="view-stress" class="tab-view hidden grid grid-cols-1 gap-5 lg:grid-cols-12">
+
+      <!-- Stress-O-Meter & Comedy Motivation -->
+      <div class="hud-panel flex flex-col justify-between rounded-2xl p-5 lg:col-span-6">
+        <div>
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="font-hud text-base font-bold text-amber-300">TENSION-O-METER</h2>
+            <span id="stressLevelLabel" class="rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-200">Level 5 • Manageable</span>
+          </div>
+          <p class="mb-4 text-xs text-slate-300">Slider ghumao aur batao abhi dimaag ka pressure kitna hai — J.E.E.V.I.S. turant mood set karega.</p>
+
+          <input id="stressSlider" type="range" min="1" max="10" value="5" class="w-full accent-cyan-400 cursor-pointer" />
+          <div class="mt-1 flex justify-between text-[11px] text-slate-400">
+            <span>1 (Chill 😎)</span>
+            <span>5 (Thoda Pressure 😅)</span>
+            <span>10 (Meltdown 🤯)</span>
+          </div>
+
+          <div class="mt-5 rounded-xl border border-cyan-500/30 bg-slate-900/80 p-4">
+            <div class="mb-1.5 flex items-center justify-between">
+              <span class="text-xs font-bold text-cyan-300">🤖 J.E.E.V.I.S. VIBE RESPONSE</span>
+              <button id="speakStressAdviceBtn" class="flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-bold text-cyan-200 hover:bg-cyan-500/30">
+                <i data-lucide="volume-2" class="h-3.5 w-3.5"></i> Suno Voice Me
+              </button>
+            </div>
+            <p id="stressAdviceText" class="text-sm leading-relaxed text-slate-100"></p>
+          </div>
+        </div>
+
+        <button id="randomRoastBtn" class="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:brightness-110">
+          <i data-lucide="laugh" class="h-4 w-4"></i> Bhai Mood Off Hai — Comedy Motivation Sunao!
+        </button>
+      </div>
+
+      <!-- Right Side: Breathing Visualizer + Pomodoro Timer -->
+      <div class="flex flex-col gap-5 lg:col-span-6">
+        <div class="hud-panel rounded-2xl p-5 text-center">
+          <div class="mb-2 flex items-center justify-between">
+            <h2 class="font-hud text-sm font-bold text-cyan-300">ARC BREATHING (4-7-8)</h2>
+            <span id="breathPhaseText" class="text-xs font-bold text-emerald-300">Ready</span>
+          </div>
+          <div class="my-5 flex items-center justify-center">
+            <div id="breathCircle" class="breath-circle flex h-32 w-32 items-center justify-center rounded-full border-2 border-cyan-400/70 bg-cyan-500/10 shadow-[0_0_25px_rgba(0,229,255,0.25)]">
+              <span id="breathCountText" class="font-hud text-xl font-extrabold text-cyan-200">INHALE</span>
+            </div>
+          </div>
+          <button id="toggleBreathBtn" class="rounded-xl border border-cyan-400/50 bg-cyan-500/20 px-5 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-500/35">
+            Start 4-7-8 Cooldown
+          </button>
+        </div>
+
+        <div class="hud-panel rounded-2xl p-5">
+          <div class="mb-2 flex items-center justify-between">
+            <h2 class="font-hud text-sm font-bold text-amber-300">FOCUS TIMER (25 MIN)</h2>
+            <span class="text-xs text-slate-400">+30 XP on finish</span>
+          </div>
+          <div class="my-3 text-center font-hud text-4xl font-extrabold tracking-widest text-white" id="pomoDisplay">25:00</div>
+          <div class="flex justify-center gap-2">
+            <button id="pomoStartBtn" class="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400">Start Focus</button>
+            <button id="pomoPauseBtn" class="rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700">Pause</button>
+            <button id="pomoResetBtn" class="rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2 text-xs font-bold text-rose-200 hover:bg-rose-500/30">Reset</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 60s REVISION QUIZ ==================== -->
+    <section id="view-quiz" class="tab-view hidden">
+      <div class="hud-panel mx-auto max-w-3xl rounded-2xl p-6">
+        <div id="quizStartScreen" class="space-y-4 text-center">
+          <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/50 bg-amber-500/15 text-amber-300">
+            <i data-lucide="zap" class="h-7 w-7"></i>
+          </div>
+          <h2 class="font-hud text-xl font-extrabold text-cyan-300">60-SECOND JEE RAPID FIRE</h2>
+          <p class="mx-auto max-w-md text-xs text-slate-300">Har sahi jawab pe +15 XP aur J.E.E.V.I.S. ka instant explanation! Subject choose karo aur start dabao.</p>
+          <div class="flex flex-wrap justify-center gap-2">
+            <button data-qsubj="ALL" class="qsubj-btn rounded-xl border border-cyan-400/60 bg-cyan-500/25 px-4 py-2 text-xs font-bold text-cyan-100">Mixed PCM</button>
+            <button data-qsubj="Physics" class="qsubj-btn rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-bold text-slate-300">⚡ Physics</button>
+            <button data-qsubj="Chemistry" class="qsubj-btn rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-bold text-slate-300">🧪 Chemistry</button>
+            <button data-qsubj="Maths" class="qsubj-btn rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-bold text-slate-300">📐 Maths</button>
+          </div>
+          <button id="startQuizBtn" class="mt-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-600 px-8 py-3 text-sm font-extrabold text-slate-950 shadow-lg hover:brightness-110">
+            🚀 Launch Rapid Fire!
+          </button>
+        </div>
+
+        <div id="quizPlayScreen" class="hidden space-y-4">
+          <div class="flex items-center justify-between border-b border-cyan-500/20 pb-3">
+            <span id="quizProgressLabel" class="text-xs font-bold text-cyan-300">Question 1 / 6</span>
+            <span id="quizTimerBadge" class="rounded-full border border-amber-400/50 bg-amber-500/15 px-3 py-1 font-hud text-xs font-bold text-amber-300">⏱️ 60s</span>
+            <span id="quizScoreLabel" class="text-xs font-bold text-emerald-300">Score: 0</span>
+          </div>
+          <div class="rounded-xl border border-cyan-500/25 bg-slate-900/75 p-4">
+            <span id="quizSubjTag" class="mb-2 inline-block rounded bg-cyan-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-cyan-300">Physics</span>
+            <h3 id="quizQuestionText" class="text-base font-bold leading-snug text-white"></h3>
+          </div>
+          <div id="quizOptionsBox" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2"></div>
+          <div id="quizFeedbackBox" class="hidden rounded-xl border p-3.5 text-xs leading-relaxed"></div>
+          <div class="flex justify-end">
+            <button id="nextQuizBtn" class="hidden rounded-xl bg-cyan-500 px-5 py-2 text-xs font-bold text-slate-950 hover:bg-cyan-400">Next Question →</button>
+          </div>
+        </div>
+
+        <div id="quizEndScreen" class="hidden space-y-4 text-center">
+          <h2 class="font-hud text-2xl font-extrabold text-amber-300">MISSION COMPLETE!</h2>
+          <p id="quizFinalSummary" class="text-sm text-slate-200"></p>
+          <button id="restartQuizBtn" class="rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-6 py-2.5 text-xs font-extrabold text-slate-950">Play Again</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. STATE & STORAGE (SANDBOX-SAFE)
+    // =========================================================================
+    const state = {
+      activeTab: 'chat',
+      mode: 'comedy',
+      autoSpeak: true,
+      micLang: 'en-IN',
+      xp: 0,
+      revisedIds: [],
+      checklistDone: [],
+      subjFilter: 'ALL',
+      clsFilter: 'ALL',
+      searchQuery: '',
+      quizSubj: 'ALL',
+      voiceName: '',
+      voiceRate: 1.03,
+      voicePitch: 0.92,
+      lastSpokenHash: '',
+      lastReplyHash: '',
+      roastIndex: 0
+    };
+
+    try {
+      const saved = localStorage.getItem('jeevis_final_v1');
+      if (saved) Object.assign(state, JSON.parse(saved));
+    } catch (e) {}
+
+    function saveState() {
+      try {
+        localStorage.setItem('jeevis_final_v1', JSON.stringify({
+          xp: state.xp,
+          revisedIds: state.revisedIds,
+          checklistDone: state.checklistDone,
+          autoSpeak: state.autoSpeak,
+          micLang: state.micLang,
+          voiceName: state.voiceName,
+          voiceRate: state.voiceRate,
+          voicePitch: state.voicePitch
+        }));
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 2. PRECISE DISAMBIGUATED KNOWLEDGE BASE (24+ EXACT TOPICS + PIN DIAGRAMS)
+    //    Each topic has strict `mustIncludeAny`, `excludeIfAny`, and `priority`
+    //    so Bridge Rectifier NEVER mixes with Full Wave Center-Tap Rectifier!
+    // =========================================================================
+    const TOPICS = [
+      // ---------------- PHYSICS (8) ----------------
+      {
+        id: 'bridge_rectifier',
+        subject: 'Physics',
+        cls: '12',
+        title: 'Bridge Rectifier (4-Diode Full Wave)',
+        keywords: ['bridge rectifier', 'bridge wave', '4 diode rectifier', 'four diode', 'wheatstone rectifier'],
+        exclude: ['wheatstone bridge'],
+        priority: 100,
+        hook: 'Center-tap transformer nahi mila toh 4 diodes ne milkar ek "chaukdi gang" bana li — har half cycle me 2 diodes duty karte hain!',
+        story: 'Socho ek shaadi ka gate jisme 4 guards (D1, D2, D3, D4) khade hain. Jab positive guest aata hai toh D1-D3 gate kholte hain aur load ko seedha current dete hain. Jab negative guest aata hai toh D2-D4 usko ghumakar wahi same direction me bhej dete hain! Isliye center-tap transformer ki zaroorat hi nahi padti.',
+        science: 'Bridge Rectifier bina center-tap transformer ke poori AC wave ko unidirectional pulsating DC me convert karta hai. Positive half cycle me D1 & D3 forward biased (ON), D2 & D4 reverse biased (OFF). Negative half cycle me D2 & D4 ON, D1 & D3 OFF. Load R_L me dono half cycles me current ek hi direction me flow hota hai.',
+        formula: 'V_dc = 2V_m / π | I_dc = 2I_m / π | Max Efficiency η = 81.2% | Ripple Factor γ = 0.48 | PIV per diode = V_m (Center-tap se aadha!) | Output Freq = 2f_in',
+        jeeBattle: 'Question: 50 Hz AC input with peak 20V is given to a Bridge Rectifier. Find output ripple frequency & PIV of each diode. Sol: Output frequency = 2 × 50 = 100 Hz. Since only 2 diodes conduct at a time and no center-tap is used, PIV = V_m = 20 V (NOT 40 V!).',
+        trap: 'TRAP ALERT: Center-tap Full Wave me PIV = 2V_m hota hai, par Bridge Rectifier me PIV sirf V_m hota hai! Exam me yehi puch kar phasate hain.',
+        memoryLock: 'Bridge = 4 Diodes, NO Center-Tap, PIV = V_m, Efficiency = 81.2%!',
+        voiceSummary: 'Boss, Bridge Rectifier me 4 diodes hote hain aur center-tap transformer nahi lagta. Positive cycle me D1 D3 ON, negative me D2 D4 ON. Sabse bada JEE point: iska PIV sirf Vm hota hai, 2Vm nahi, aur output frequency double yaani 2f hoti hai!',
+        diagram: {
+          title: 'Interactive Pin Diagram: 4-Diode Bridge Rectifier',
+          svg: `<svg viewBox="0 0 360 175" class="w-full h-44 rounded-xl bg-slate-950/90 border border-cyan-500/25">
+            <circle cx="38" cy="88" r="20" fill="none" stroke="#00e5ff" stroke-width="2"/>
+            <path d="M28 88 Q33 78 38 88 T48 88" fill="none" stroke="#ffb300" stroke-width="2"/>
+            <line x1="58" y1="74" x2="105" y2="74" stroke="#94a3b8" stroke-width="2"/>
+            <line x1="58" y1="102" x2="105" y2="102" stroke="#94a3b8" stroke-width="2"/>
+            <polygon points="155,32 215,88 155,144 95,88" fill="none" stroke="#38bdf8" stroke-width="2"/>
+            <line x1="155" y1="32" x2="155" y2="144" stroke="#1e293b" stroke-dasharray="3 3"/>
+            <rect x="275" y="64" width="20" height="48" rx="3" fill="rgba(255,179,0,0.2)" stroke="#ffb300" stroke-width="2"/>
+            <line x1="155" y1="32" x2="285" y2="32" stroke="#10b981" stroke-width="2"/>
+            <line x1="285" y1="32" x2="285" y2="64" stroke="#10b981" stroke-width="2"/>
+            <line x1="155" y1="144" x2="285" y2="144" stroke="#f43f5e" stroke-width="2"/>
+            <line x1="285" y1="112" x2="285" y2="144" stroke="#f43f5e" stroke-width="2"/>
+            <text x="20" y="124" fill="#00e5ff" font-size="9" font-weight="bold">AC In (f)</text>
+            <text x="115" y="54" fill="#38bdf8" font-size="9" font-weight="bold">D1</text>
+            <text x="182" y="54" fill="#38bdf8" font-size="9" font-weight="bold">D2</text>
+            <text x="182" y="130" fill="#38bdf8" font-size="9" font-weight="bold">D3</text>
+            <text x="115" y="130" fill="#38bdf8" font-size="9" font-weight="bold">D4</text>
+            <text x="303" y="92" fill="#ffb300" font-size="10" font-weight="bold">R_L (DC)</text>
+          </svg>`,
+          pins: [
+            { x: 11, y: 50, label: 'AC Input (No Center-Tap)', detail: 'Seedha AC input diya jata hai — center-tapped transformer ki zaroorat nahi.' },
+            { x: 43, y: 32, label: 'D1 & D3 Pair (+ve Cycle)', detail: 'Positive half cycle me D1 aur D3 forward biased hokar load ko +ve DC dete hain.' },
+            { x: 52, y: 74, label: 'D2 & D4 Pair (-ve Cycle)', detail: 'Negative half cycle me D2 aur D4 ON hote hain aur current ko same direction me bhejte hain.' },
+            { x: 80, y: 50, label: 'Load R_L (PIV = V_m)', detail: 'Output frequency 2f hoti hai, efficiency 81.2% aur har diode par PIV sirf V_m aata hai.' }
+          ]
+        }
+      },
+      {
+        id: 'full_wave_rectifier',
+        subject: 'Physics',
+        cls: '12',
+        title: 'Full Wave Rectifier (Center-Tap, 2 Diodes)',
+        keywords: ['full wave rectifier', 'full-wave rectifier', 'center tap rectifier', 'centre tap rectifier', 'full wave'],
+        exclude: ['bridge'],
+        priority: 95,
+        hook: 'Transformer ne apne beech se ek "neutral referee" (Center-Tap) nikala aur 2 diodes D1-D2 ko shift duty pe laga diya!',
+        story: 'Imagine ek tennis match jisme 2 players (D1 aur D2) hain aur beech me ek center-tap umpire hai. Jab ball upar (positive half) aati hai toh D1 shot maarta hai, jab neeche (negative half) aati hai toh D2 shot maarta hai! Umpire (Center-Tap) dono ko same side bhejta rehta hai.',
+        science: 'Center-Tap Full Wave Rectifier me ek center-tapped transformer aur 2 diodes (D1, D2) use hote hain. +ve half cycle me A positive, B negative -> D1 ON, D2 OFF. -ve half cycle me A negative, B positive -> D2 ON, D1 OFF. Load R_L se har cycle me unidirectional pulsating DC milta hai.',
+        formula: 'V_dc = 2V_m / π | V_rms = V_m / √2 | Efficiency η = 81.2% | Ripple Factor γ = 0.48 | PIV = 2V_m (Important!) | Output Freq = 2f_in',
+        jeeBattle: 'Question: A center-tap full wave rectifier has secondary half-winding peak voltage V_m = 15V. Find PIV on the reverse-biased diode. Sol: In center-tap FWR, reverse biased diode faces total secondary voltage = 2V_m = 30 V.',
+        trap: 'TRAP ALERT: Agar V_m har half-winding ka peak hai toh PIV = 2V_m hota hai! Bridge rectifier me V_m hota hai — dono mix mat karna!',
+        memoryLock: 'Center-Tap FWR = 2 Diodes, PIV = 2V_m, Ripple = 0.48, Freq = 2f!',
+        voiceSummary: 'Boss, Center-Tap Full Wave Rectifier me 2 diodes D1 aur D2 hote hain aur ek center-tapped transformer. Positive half me D1 chalta hai, negative half me D2 chalta hai. Efficiency 81.2 percent, output frequency double yaani 2f, aur PIV 2Vm hota hai!',
+        diagram: {
+          title: 'Interactive Pin Diagram: Center-Tap Full Wave Rectifier',
+          svg: `<svg viewBox="0 0 360 175" class="w-full h-44 rounded-xl bg-slate-950/90 border border-cyan-500/25">
+            <line x1="70" y1="35" x2="70" y2="140" stroke="#38bdf8" stroke-width="3"/>
+            <line x1="78" y1="35" x2="78" y2="140" stroke="#38bdf8" stroke-width="3"/>
+            <line x1="105" y1="38" x2="175" y2="38" stroke="#94a3b8" stroke-width="2"/>
+            <polygon points="175,30 195,38 175,46" fill="#00e5ff"/>
+            <line x1="195" y1="28" x2="195" y2="48" stroke="#00e5ff" stroke-width="2.5"/>
+            <line x1="105" y1="138" x2="175" y2="138" stroke="#94a3b8" stroke-width="2"/>
+            <polygon points="175,130 195,138 175,146" fill="#f43f5e"/>
+            <line x1="195" y1="128" x2="195" y2="148" stroke="#f43f5e" stroke-width="2.5"/>
+            <line x1="195" y1="38" x2="235" y2="38" stroke="#10b981" stroke-width="2"/>
+            <line x1="195" y1="138" x2="235" y2="138" stroke="#10b981" stroke-width="2"/>
+            <line x1="235" y1="38" x2="235" y2="138" stroke="#10b981" stroke-width="2"/>
+            <line x1="105" y1="88" x2="275" y2="88" stroke="#ffb300" stroke-width="2" stroke-dasharray="4 3"/>
+            <rect x="275" y="68" width="18" height="40" rx="3" fill="rgba(255,179,0,0.2)" stroke="#ffb300" stroke-width="2"/>
+            <line x1="235" y1="88" x2="275" y2="88" stroke="#10b981" stroke-width="2"/>
+            <text x="18" y="92" fill="#00e5ff" font-size="9" font-weight="bold">Primary AC</text>
+            <text x="112" y="82" fill="#ffb300" font-size="9" font-weight="bold">Center Tap (0V)</text>
+            <text x="178" y="23" fill="#00e5ff" font-size="10" font-weight="bold">D1</text>
+            <text x="178" y="160" fill="#f43f5e" font-size="10" font-weight="bold">D2</text>
+            <text x="300" y="92" fill="#ffb300" font-size="10" font-weight="bold">R_L (2f)</text>
+          </svg>`,
+          pins: [
+            { x: 20, y: 50, label: 'Center-Tap Transformer', detail: 'Secondary coil ko beech me se tap kiya jata hai jisse +V_m aur -V_m opposite phases milte hain.' },
+            { x: 52, y: 22, label: 'Diode D1 (+ve Half)', detail: '+ve half cycle me D1 conduct karta hai aur D2 reverse biased rehta hai (PIV = 2V_m).' },
+            { x: 52, y: 78, label: 'Diode D2 (-ve Half)', detail: '-ve half cycle me D2 conduct karta hai aur load ko same direction me current deta hai.' },
+            { x: 78, y: 50, label: 'Load R_L (Output = 2f)', detail: 'Dono half cycles use hone se efficiency 81.2% aur ripple frequency 2f ho jati hai.' }
+          ]
+        }
+      },
+      {
+        id: 'half_wave_rectifier',
+        subject: 'Physics',
+        cls: '12',
+        title: 'Half Wave Rectifier (Single Diode)',
+        keywords: ['half wave rectifier', 'half-wave rectifier', 'half wave'],
+        exclude: [],
+        priority: 95,
+        hook: 'Ek akela diode jo sirf +ve guest ko andar aane deta hai aur -ve cycle me chhutti maar leta hai!',
+        story: 'Socho ek dukaan jiska ek hi lazy guard hai. Din (+ve half cycle) me customer ko andar bhejta hai, raat (-ve half cycle) me shutter gira kar so jata hai. Isliye aadhi energy waste hoti hai aur output jhatke maar ke aata hai!',
+        science: 'Half Wave Rectifier me sirf 1 diode load R_L ke series me lagta hai. +ve half cycle me diode forward biased (ON) hota hai aur current flow hota hai. -ve half cycle me diode reverse biased (OFF) ho jata hai, so output zero milta hai.',
+        formula: 'V_dc = V_m / π | V_rms = V_m / 2 | Max Efficiency η = 40.6% | Ripple Factor γ = 1.21 | PIV = V_m | Output Freq = f_in',
+        jeeBattle: 'Question: 50 Hz AC is fed to a Half Wave Rectifier. What is the fundamental ripple frequency? Sol: Since only one pulse passes per full cycle, f_out = f_in = 50 Hz.',
+        trap: 'TRAP ALERT: Half Wave me output frequency SAME (f) rehti hai, double nahi hoti! Aur ripple factor 1.21 (>1) hota hai.',
+        memoryLock: 'Half Wave = 1 Diode, 40.6% Efficiency, Ripple 1.21, Same Freq f!',
+        voiceSummary: 'Boss, Half Wave Rectifier me sirf ek diode hota hai. Positive half me chalta hai, negative half me band ho jata hai. Efficiency sirf 40.6 percent, ripple factor 1.21, PIV Vm aur output frequency same f rehti hai.'
+      },
+      {
+        id: 'zener_diode',
+        subject: 'Physics',
+        cls: '12',
+        title: 'Zener Diode (Voltage Regulator)',
+        keywords: ['zener', 'zener diode', 'voltage regulator', 'breakdown diode'],
+        exclude: [],
+        priority: 90,
+        hook: 'Normal diode reverse bias me toot jata hai, par Zener toh reverse bias ka "Baahubali" hai — voltage lock kar deta hai!',
+        story: 'Zener ek aisa strict bodyguard hai jisko reverse me lagate hain. Jab tak input voltage V_z se kam hai, wo chup rehta hai. Jaise hi voltage V_z se badha, Zener extra current khud pee jata hai aur load ko bilkul fixed V_z voltage deta hai!',
+        science: 'Zener Diode heavily doped p-n junction hai jo Reverse Bias Breakdown region me operate karta hai. Breakdown ke baad current badhne par bhi iske across voltage V_z constant rehta hai, isliye ye Voltage Regulator ki tarah kaam karta hai.',
+        formula: 'I_series = (V_in - V_z) / R_s | I_L = V_z / R_L | I_z = I_series - I_L | Power P_z = V_z × I_z',
+        jeeBattle: 'Question: V_in = 15V, R_s = 500Ω, V_z = 5V, R_L = 1kΩ. Find Zener current I_z. Sol: I_s = (15-5)/500 = 20 mA. I_L = 5/1000 = 5 mA. So I_z = 20 - 5 = 15 mA!',
+        trap: 'TRAP ALERT: Pehle check karo ki bina Zener ke R_L pe voltage V_z se zyada aa raha hai ya nahi! Agar kam hai toh Zener OFF rahega.',
+        memoryLock: 'Zener = Always Reverse Bias, Fixed V_z, I_z = I_total - I_load!',
+        voiceSummary: 'Boss, Zener Diode hamesha Reverse Bias me voltage regulator ki tarah use hota hai. Series resistor se aane wale current I_s me se load current I_L ghata do, toh Zener current I_z mil jata hai!'
+      },
+      {
+        id: 'rotational_motion',
+        subject: 'Physics',
+        cls: '11',
+        title: 'Rotational Motion & Moment of Inertia',
+        keywords: ['rotational', 'moment of inertia', 'torque', 'rolling', 'angular momentum'],
+        exclude: [],
+        priority: 85,
+        hook: 'Mass bole toh linear aalsi-pan, aur Moment of Inertia (I = Σmr²) bole toh ghumne me nakhre!',
+        story: 'Socho ek pankha aur ek circus ka dancer. Jab dancer haath faila leta hai (r badha), toh I badh jata hai aur speed ω kam ho jati hai. Jaise hi haath samet ta hai (r kam), L = Iω constant rakhne ke liye wo chakkar-ghinni ban jata hai!',
+        science: 'Moment of Inertia mass distribution par depend karta hai (axis se doori r²). Pure rolling me v_cm = ωR aur a_cm = αR hota hai. Rolling on incline: a = g sinθ / (1 + I/mR²).',
+        formula: 'I_disc = ½MR² | I_ring = MR² | I_solid_sphere = ⅖MR² | τ = Iα | L = Iω | a_rolling = g sinθ / (1 + k²/R²)',
+        jeeBattle: 'Race between Ring, Disc, Solid Sphere on an incline: Solid Sphere (k²/R² = 0.4) sabse pehle neeche pahunchega, Ring (1.0) sabse last me!',
+        trap: 'TRAP ALERT: Parallel Axis Theorem I = I_cm + Md² me I_cm hamesha Center of Mass se guzarne wali axis ka hi lena!',
+        memoryLock: 'Solid Sphere wins the rolling race; Ring loses because its mass is farthest from center!',
+        voiceSummary: 'Boss, Rotational Motion me mass ki jagah Moment of Inertia I aur force ki jagah Torque τ le leta hai. Incline rolling race me Solid Sphere hamesha jeet-ta hai kyunki uska k-square by R-square sabse kam 0.4 hota hai!'
+      },
+      {
+        id: 'gauss_law',
+        subject: 'Physics',
+        cls: '12',
+        title: 'Gauss Law (Electrostatics)',
+        keywords: ['gauss law', 'gauss', 'electric flux', 'gaussian surface'],
+        exclude: [],
+        priority: 85,
+        hook: 'Bahar kitni bhi bheed ho, Gaussian room ke andar jitna charge baitha hai, flux sirf ussi ka hisaab maangta hai!',
+        story: 'Ek VIP room (Gaussian surface) ke bahar 100 log shor macha rahe hain, andar sirf 1 charge q baitha hai. Guard (Gauss Law) bolta hai: "Mujhe sirf andar wale q/ε₀ se matlab hai, bahar walo ka net flux zero!"',
+        science: 'Total electric flux through any closed surface equals 1/ε₀ times the net charge enclosed inside it. Bahar ke charges E toh change karte hain par closed surface me net flux zero dete hain.',
+        formula: 'Φ = ∮ E · dA = q_in / ε₀ | Infinite Line: E = λ/(2πε₀r) | Infinite Sheet: E = σ/(2ε₀)',
+        jeeBattle: 'Charge q is at the center of a cube. Flux through ONE face? Sol: Total flux = q/ε₀. By symmetry of 6 faces, one face = q / (6ε₀).',
+        trap: 'TRAP ALERT: ∮ E · dA = q_in / ε₀ me E sabhi charges (andar + bahar) ki wajah se hota hai, sirf andar wale ki wajah se nahi!',
+        memoryLock: 'Flux sees only q_inside; E feels everyone (inside + outside)!',
+        voiceSummary: 'Boss, Gauss Law kehta hai ki closed surface se guzarne wala total flux q_inside divided by epsilon-not hota hai. Cube ke center pe charge ho toh ek face se q by 6 epsilon-not flux niklega!'
+      },
+      {
+        id: 'ydse',
+        subject: 'Physics',
+        cls: '12',
+        title: 'YDSE (Young Double Slit Experiment)',
+        keywords: ['ydse', 'young double slit', 'interference', 'fringe width'],
+        exclude: [],
+        priority: 85,
+        hook: 'Do chhote darwazon (slits) se light nikli aur screen par black-and-white zebra crossing bana gayi!',
+        story: 'Do dost (Wave 1 aur Wave 2) agar ek hi taal me naache (path difference = nλ), toh party bright (Constructive)! Agar ulta naache ((2n-1)λ/2), toh lights off (Destructive)!',
+        science: 'Coherent sources se interference pattern banta hai. Fringe width β sabhi bright aur dark fringes ke liye equal hoti hai (small angle approximation me).',
+        formula: 'β = λD / d | Path diff Δx = d sinθ ≈ yd/D | I_max = (√I₁ + √I₂)² | Slab shift Δy = (μ - 1)t D / d',
+        jeeBattle: 'If YDSE apparatus is dipped in water (μ = 4/3), what happens to fringe width? Sol: λ_water = λ/μ, so β_new = β/μ = 3β/4 (decreases!).',
+        trap: 'TRAP ALERT: Glass slab jis slit ke aage rakhte hain, central bright fringe USI slit ki taraf shift hoti hai!',
+        memoryLock: 'β = λD/d — Paani me dubaoge toh λ ghat-ta hai, isliye fringes paas aa jati hain!',
+        voiceSummary: 'Boss, YDSE me fringe width beta equals lambda D by d hota hai. Agar poora setup paani me daal dein toh wavelength kam hone se fringe width mu times ghat jati hai!'
+      },
+      {
+        id: 'photoelectric_effect',
+        subject: 'Physics',
+        cls: '12',
+        title: 'Photoelectric Effect (Einstein Equation)',
+        keywords: ['photoelectric', 'work function', 'stopping potential', 'threshold frequency'],
+        exclude: [],
+        priority: 85,
+        hook: 'Light ki intensity kitni bhi badha lo, agar photon ki aukat (frequency ≥ ν₀) nahi hai toh electron bahar nahi niklega!',
+        story: 'Metal ek bouncer hai jo entry fees (Work Function φ₀) maangta hai. Ek photon aata hai energy hν lekar. Agar hν < φ₀, toh 1 crore photons bhi aa jayein, electron bahar nahi niklega! Bachi hui energy hν - φ₀ electron ki K_max ban jati hai.',
+        science: 'Einstein ne light ko photons (packets of energy hν) maana. Instantaneous process hai (no time lag). Intensity badhane se photocurrent badhta hai, jabki frequency badhane se K_max aur Stopping Potential V₀ badhta hai.',
+        formula: 'E = hν = hc/λ (12400 eV·Å / λ_Å) | K_max = hν - φ₀ = eV₀ | ν₀ = φ₀ / h',
+        jeeBattle: 'Light of λ = 3100 Å falls on metal with φ₀ = 2.5 eV. Find K_max. Sol: E = 12400/3100 = 4.0 eV. K_max = 4.0 - 2.5 = 1.5 eV -> Stopping potential V₀ = 1.5 V!',
+        trap: 'TRAP ALERT: Intensity double karne par Stopping Potential V₀ CHANGE NAHI HOTA, sirf saturation current double hota hai!',
+        memoryLock: '12400 / λ(Å) = Energy in eV! Frequency controls K_max; Intensity controls Current.',
+        voiceSummary: 'Boss, Photoelectric Effect me E equals 12400 divided by lambda in Angstrom se seedha eV me energy nikalo. Usme se work function ghatao toh K_max aur stopping potential turant mil jata hai!'
+      },
+
+      // ---------------- CHEMISTRY (8) ----------------
+      {
+        id: 'goc_resonance',
+        subject: 'Chemistry',
+        cls: '11',
+        title: 'Organic GOC (+I, -I & Resonance)',
+        keywords: ['goc', 'inductive', 'resonance', 'hyperconjugation', 'acidic strength', 'basic strength'],
+        exclude: [],
+        priority: 85,
+        hook: 'Organic Chemistry ki saari ladai sirf ek cheez ki hai: "Electron kaun chheenega aur kaun baantega?"',
+        story: 'Inductive effect (+I/-I) ek padosi ki tarah hai jo 3 ghar door jaate hi kamzor pad jata hai. Par Resonance ek VIP WhatsApp group hai jisme π-electrons aur lone pairs poori ring me share hote hain — stability sabse zyada!',
+        science: 'Priority order of electronic effects: Resonance (M) > Hyperconjugation (H) > Inductive (I). Acidic strength ∝ Stability of Conjugate Base ∝ (-M, -I) / (+M, +I).',
+        formula: 'Acidic Strength: -NO₂ > -CN > -COOH > -F > -Cl > -Br > -I | Basicity (Aqueous): 2° > 1° > 3° (Ethyl) & 2° > 3° > 1° (Methyl)',
+        jeeBattle: 'Compare acidic strength: p-nitrophenol vs phenol. Sol: -NO₂ shows both -M and -I effect, stabilizing phenoxide ion strongly, so p-nitrophenol is much more acidic!',
+        trap: 'TRAP ALERT: Halogens (-F, -Cl) me -I effect unke +M effect se zyada strong hota hai (except special ortho/resonance cases)!',
+        memoryLock: 'M > H > I! Conjugate base jitna stable, Acid utna hi tezz!',
+        voiceSummary: 'Boss, GOC ka golden rule yaad rakho: Resonance sabse strong, phir Hyperconjugation, aur last me Inductive. Acidic strength check karni ho toh H-plus nikaal kar conjugate base ki stability dekho!'
+      },
+      {
+        id: 'vsepr_theory',
+        subject: 'Chemistry',
+        cls: '11',
+        title: 'VSEPR Theory & Hybridization',
+        keywords: ['vsepr', 'hybridization', 'hybridisation', 'lone pair', 'molecular geometry', 'shape'],
+        exclude: [],
+        priority: 85,
+        hook: 'Bond Pair ek tameezdaar student hai, par Lone Pair ek mota uncle hai jo sabse zyada jagah gher-ta hai!',
+        story: 'Central atom ek gol table hai. Uspe Bond Pairs aur Lone Pairs baith-te hain. Lone Pair-Lone Pair sabse zyada ladte hain (LP-LP > LP-BP > BP-BP), isliye wo bond angle ko daba kar kam kar dete hain!',
+        science: 'Steric Number H = ½ [Valence e⁻ of central atom + Monovalent atoms - Cation + Anion]. Geometry total electron pairs se, aur Shape sirf Bond Pairs se dekhi jati hai.',
+        formula: 'CH₄ (sp³, 0 LP, 109.5°) | NH₃ (sp³, 1 LP, 107°, Pyramidal) | H₂O (sp³, 2 LP, 104.5°, Bent) | SF₄ (sp³d, 1 LP, See-Saw) | XeF₄ (sp³d², 2 LP, Square Planar)',
+        jeeBattle: 'Find hybridization & shape of XeF₄: H = ½(8 + 4) = 6 (sp³d²). 4 bond pairs + 2 lone pairs (opposite) -> Shape is Square Planar!',
+        trap: 'TRAP ALERT: Geometry aur Shape alag hote hain! NH₃ ki Geometry Tetrahedral hai, par Shape Trigonal Pyramidal hai!',
+        memoryLock: 'H = ½(V + M - C + A). Lone pair badhega toh Bond Angle ghatega!',
+        voiceSummary: 'Boss, VSEPR me Steric Number H equals half of V plus M minus C plus A lagao. Yaad rakhna: lone pair repulsion sabse zyada hota hai, isliye NH3 me 107 aur H2O me 104.5 degree angle ho jata hai!'
+      },
+      {
+        id: 'sn1_vs_sn2',
+        subject: 'Chemistry',
+        cls: '12',
+        title: 'SN1 vs SN2 Reaction Mechanism',
+        keywords: ['sn1', 'sn2', 'nucleophilic substitution', 'racemisation', 'walden inversion'],
+        exclude: [],
+        priority: 90,
+        hook: 'SN1 me pehle purana partner chhod ke jata hai tab naya aata hai; SN2 me peeche se aakar dhakka maarke nikalta hai!',
+        story: 'SN1 = 2 steps: Pehle leaving group gaya, Carbocation bana (ab dono taraf se attack ho sakta hai -> Racemisation!). SN2 = 1 step: Nucleophile seedha back-side se attack karta hai, chhatri (umbrella) ulta ho jata hai -> 100% Inversion!',
+        science: 'SN1 rate = k[R-X] (3° > 2° > 1°, Carbocation stability, Polar Protic solvent). SN2 rate = k[R-X][Nu⁻] (1° > 2° > 3°, less steric hindrance, Polar Aprotic solvent like DMSO/Acetone).',
+        formula: 'SN1: 3° > 2° > 1° (Racemisation + Rearrangement possible) | SN2: CH₃X > 1° > 2° > 3° (Walden Inversion, NO rearrangement)',
+        jeeBattle: 'Which gives fastest SN2 with NaI in acetone? CH₃Br vs (CH₃)₃C-Br. Sol: CH₃Br (least steric crowding) reacts fastest in SN2!',
+        trap: 'TRAP ALERT: SN1 me Carbocation rearrangement (hydride/methyl shift) ho sakta hai, par SN2 me kabhi rearrangement nahi hota!',
+        memoryLock: 'SN1 = 2 steps, 3° fastest, Carbocation! SN2 = 1 step, 1° fastest, Backside Inversion!',
+        voiceSummary: 'Boss, SN1 do step ka hai jisme carbocation banta hai aur 3-degree sabse fast hota hai. SN2 ek hi step me backside attack se hota hai jisme 1-degree sabse fast aur umbrella inversion milta hai!'
+      },
+      {
+        id: 'aldol_cannizzaro',
+        subject: 'Chemistry',
+        cls: '12',
+        title: 'Aldol vs Cannizzaro Reaction',
+        keywords: ['aldol', 'cannizzaro', 'alpha hydrogen', 'cross aldol'],
+        exclude: [],
+        priority: 90,
+        hook: 'Jiske paas α-Hydrogen hai wo Aldol party me jayega; jiske paas α-H nahi hai wo Cannizzaro me khud hi oxidize aur reduce ho jayega!',
+        story: 'Aldehyde/Ketone ke paas agar α-H hai toh dilute NaOH me wo apne hi dost se judkar β-hydroxy aldehyde (Aldol) bana leta hai. Agar α-H zero hai (jaise HCHO, Benzaldehyde) toh conc. NaOH me ek molecule Acid salt aur doosra Alcohol ban jata hai!',
+        science: 'Aldol Condensation: α-H present + dil. NaOH -> β-hydroxy carbonyl -> on heating gives α,β-unsaturated carbonyl. Cannizzaro: NO α-H + conc. NaOH (50%) -> Disproportionation (1 alcohol + 1 carboxylate salt).',
+        formula: 'Aldol: 2 CH₃CHO --(dil. NaOH, Δ)--> CH₃-CH=CH-CHO | Cannizzaro: 2 HCHO --(conc. NaOH)--> CH₃OH + HCOONa',
+        jeeBattle: 'In Cross Cannizzaro between HCHO and Ph-CHO with conc. NaOH, which gets oxidized? Sol: HCHO is more reactive toward OH⁻, so HCHO becomes HCOO⁻Na⁺ and Ph-CHO becomes Ph-CH₂OH!',
+        trap: 'TRAP ALERT: Chloral (CCl₃CHO) me α-H nahi hota par ye Cannizzaro nahi deta — ye haloform type cleavage se CHCl₃ deta hai!',
+        memoryLock: 'α-H Hai = Aldol (dil. NaOH)! α-H Nahi Hai = Cannizzaro (conc. NaOH)!',
+        voiceSummary: 'Boss, simple rule: Alpha hydrogen hai aur dilute NaOH hai toh Aldol condensation. Alpha hydrogen nahi hai aur concentrated NaOH hai toh Cannizzaro reaction, jisme ek alcohol aur ek acid salt banta hai!'
+      },
+      {
+        id: 'chemical_kinetics',
+        subject: 'Chemistry',
+        cls: '12',
+        title: 'Chemical Kinetics (First Order & Arrhenius)',
+        keywords: ['kinetics', 'first order', 'half life', 'arrhenius', 'rate constant'],
+        exclude: [],
+        priority: 85,
+        hook: 'First Order reaction ki Half-Life bilkul ziddi hai — concentration kitni bhi badha lo, t½ change hi nahi hota!',
+        story: 'Zero order me time khatam hone par speed fix rehti hai, par First Order me har 10 minute me bacha hua maal aadha hota jata hai. 100 se 50 hone me 10 min, aur 50 se 25 hone me bhi 10 min!',
+        science: 'First order rate = k[A]. Half life t½ = 0.693/k is independent of initial concentration [A]₀. Arrhenius equation shows temperature dependence of rate constant k.',
+        formula: 'k = (2.303 / t) log([A]₀ / [A]) | t½ = 0.693 / k | t_99.9% = 10 × t½ | k = A e^(-Ea/RT)',
+        jeeBattle: 'A first-order reaction is 75% complete in 20 min. Find t½. Sol: 75% complete means 2 half-lives (100 -> 50 -> 25). So 2 × t½ = 20 => t½ = 10 min!',
+        trap: 'TRAP ALERT: Activation energy E_a aur ΔH confuse mat karna! Catalyst E_a ko kam karta hai, ΔH ko nahi!',
+        memoryLock: 'First order t_75% = 2 × t½, t_99.9% = 10 × t½, t½ independent of [A]₀!',
+        voiceSummary: 'Boss, First Order Kinetics me half life 0.693 by k hoti hai jo initial concentration pe depend nahi karti. 75 percent complete matlab 2 half life, aur 99.9 percent matlab 10 half life!'
+      },
+      {
+        id: 'nernst_equation',
+        subject: 'Chemistry',
+        cls: '12',
+        title: 'Electrochemistry (Nernst Equation)',
+        keywords: ['nernst', 'electrochemistry', 'emf', 'cell potential', 'gibbs energy'],
+        exclude: [],
+        priority: 85,
+        hook: 'Standard conditions (1M) pe sab sher bante hain, par asli concentration badalte hi Nernst Equation asli EMF nikaalti hai!',
+        story: 'E°_cell sirf showroom mileage hai. Asli road pe jab reactant aur product ki concentration badalti hai, tab Nernst bhai aakar 0.0591/n log Q ka adjustment maarte hain!',
+        science: 'At 298 K (25°C), 2.303RT/F = 0.0591 V. At equilibrium, E_cell = 0 and Q = K_c. ΔG° = -nFE°_cell = -2.303 RT log K_c.',
+        formula: 'E_cell = E°_cell - (0.0591 / n) log([Product]/[Reactant]) | ΔG° = -nFE°_cell | E°_cell = E°_cathode - E°_anode',
+        jeeBattle: 'For Zn | Zn²⁺(0.1M) || Cu²⁺(1M) | Cu, E°=1.1V. Find E_cell. Sol: n=2, Q = 0.1/1 = 10⁻¹. E = 1.1 - (0.059/2)(-1) = 1.1 + 0.0295 = 1.1295 V!',
+        trap: 'TRAP ALERT: E°_cell ek intensive property hai — reaction ko 2 se multiply karne par n double hota hai, E° double NAHI hota!',
+        memoryLock: 'At 298K: E = E° - (0.059/n) log Q. E° kabhi multiply/add nahi hota, sirf ΔG° add hota hai!',
+        voiceSummary: 'Boss, Nernst Equation at 298 Kelvin hai: E_cell equals E-not minus 0.0591 by n log Q. Hamesha yaad rakhna E-not intensive hai, reaction multiply karne par E-not change nahi hota!'
+      },
+      {
+        id: 'coordination_cft',
+        subject: 'Chemistry',
+        cls: '12',
+        title: 'Coordination Compounds (CFT & Hybridization)',
+        keywords: ['coordination', 'cft', 'crystal field', 'spectrochemical', 'ligand'],
+        exclude: [],
+        priority: 85,
+        hook: 'Strong Field Ligand aaya toh d-electrons darr ke pair up ho jate hain; Weak Field me aaram se alag-alag rehte hain!',
+        story: '5 d-orbitals ek hostel ke 5 kamre hain. Jab 6 ligands (Octahedral) aate hain toh t2g neeche aur eg upar split ho jate hain (Δ₀). Agar CO ya CN⁻ (Strong ligand) aaya toh Δ₀ > Pairing energy, toh electrons neeche hi pair bana lete hain!',
+        science: 'Spectrochemical series: I⁻ < Br⁻ < Cl⁻ < F⁻ < OH⁻ < H₂O < NH₃ < en < CN⁻ < CO. Octahedral splitting Δ₀; Tetrahedral splitting Δ_t = (4/9)Δ₀.',
+        formula: 'CFSE = (-0.4 t2g + 0.6 eg) Δ₀ | Magnetic Moment μ = √(n(n+2)) BM | Δ_t = (4/9) Δ₀',
+        jeeBattle: 'Find geometry & unpaired e⁻ of [Ni(CN)₄]²⁻ vs [NiCl₄]²⁻: Ni²⁺ is d⁸. CN⁻ (strong) forces pairing -> dsp² (Square Planar, n=0, Diamagnetic). Cl⁻ (weak) -> sp³ (Tetrahedral, n=2, Paramagnetic)!',
+        trap: 'TRAP ALERT: Co³⁺ (d⁶) ke saath H₂O bhi strong field ligand ki tarah behave karke pairing karwa deta hai ([Co(H₂O)₆]³⁺ diamagnetic hai)!',
+        memoryLock: 'Strong Ligand (CO, CN⁻, NH₃) = Low Spin / Pairing! Weak (Halogens) = High Spin!',
+        voiceSummary: 'Boss, Coordination Compounds me Ni(CN)4 2-minus dsp2 square planar aur diamagnetic hota hai, jabki NiCl4 2-minus sp3 tetrahedral aur paramagnetic hota hai. Formula mu equals root n into n+2 BM!'
+      },
+      {
+        id: 'periodic_trends',
+        subject: 'Chemistry',
+        cls: '11',
+        title: 'Periodic Trends & Exceptions (IE, EA, Radius)',
+        keywords: ['periodic', 'ionisation', 'ionization', 'electron affinity', 'electronegativity', 'atomic radius'],
+        exclude: [],
+        priority: 80,
+        hook: 'Periodic table me rule toh sab yaad kar lete hain, par JEE wale sirf unhi 4 exceptions pe goli maarte hain!',
+        story: 'Left to right jaane par Ionisation Energy badhni chahiye, par Be (full s²) aur N (half-filled p³) apne padosiyon B aur O se zyada ziddi hain — isliye unki IE zyada hoti hai!',
+        science: 'Key JEE Exceptions: (1) IE: N > O, Be > B. (2) Electron Affinity: Cl > F (F ka chhota size repulsion deta hai!), S > O. (3) Radius: Ga ≈ Al (d-contraction), Zr ≈ Hf (Lanthanoid contraction).',
+        formula: 'IE₁ (Period 2): Li < B < Be < C < O < N < F < Ne | EA: Cl > F > Br > I | EN: F(4.0) > O(3.5) > N(3.0) ≈ Cl(3.0)',
+        jeeBattle: 'Which has highest negative Electron Gain Enthalpy in Periodic Table? Sol: Chlorine (Cl), NOT Fluorine!',
+        trap: 'TRAP ALERT: Electron Affinity me Cl > F aur S > O hai, par Electronegativity me F > O > N ≈ Cl hi rehta hai!',
+        memoryLock: 'IE: Be>B, N>O! Electron Affinity: Cl>F, S>O! Radius: Zr≈Hf!',
+        voiceSummary: 'Boss, Periodic Trends ke 3 sabse bade JEE traps: Ionisation energy me Be greater than B aur N greater than O. Electron affinity me Chlorine Fluorine se zyada hota hai!'
+      },
+
+      // ---------------- MATHS (8) ----------------
+      {
+        id: 'integration_ilate',
+        subject: 'Maths',
+        cls: '12',
+        title: 'Integration by Parts (ILATE & e^x Shortcut)',
+        keywords: ['ilate', 'integration by parts', 'integration', 'integral'],
+        exclude: ['definite'],
+        priority: 85,
+        hook: 'Do functions product me phas jayein toh ILATE bolta hai: "Pehla kaun banega? Inverse, Log, Algebraic, Trig, ya Exp!"',
+        story: 'ILATE ek VIP queue hai. Jo list me pehle aata hai wo 1st function (u) banta hai (uska sirf differentiation hota hai), aur baad wala 2nd function (v) banta hai (uska integration hota hai).',
+        science: '∫ u·v dx = u ∫v dx - ∫(u\' · ∫v dx) dx. Aur agar ∫ eˣ [f(x) + f\'(x)] dx dikhe toh bina solve kiye seedha answer eˣ f(x) + C likh do!',
+        formula: 'ILATE Order: I (Inverse) > L (Log) > A (Algebraic) > T (Trig) > E (Exp) | ∫ eˣ[f(x)+f\'(x)]dx = eˣf(x) + C',
+        jeeBattle: 'Solve ∫ eˣ (sin x + cos x) dx. Sol: Here f(x) = sin x and f\'(x) = cos x. Direct answer = eˣ sin x + C in 2 seconds!',
+        trap: 'TRAP ALERT: ∫ ln(x) dx me 2nd function "1" maante hain (L pehle, A=1 baad me): answer x ln(x) - x + C!',
+        memoryLock: 'ILATE for order, aur eˣ[f + f\'] dikhe toh seedha eˣ·f(x) + C!',
+        voiceSummary: 'Boss, Integration by Parts me ILATE order follow karo: Inverse, Log, Algebraic, Trig, Exponential. Aur agar integral me e power x ke saath f(x) plus f-dash(x) dikhe, toh direct answer e power x into f(x) plus C!'
+      },
+      {
+        id: 'complex_iota',
+        subject: 'Maths',
+        cls: '11',
+        title: 'Complex Numbers (Iota Rotation & Cube Roots)',
+        keywords: ['complex number', 'iota', 'euler', 'cube root of unity', 'omega', 'argand'],
+        exclude: [],
+        priority: 85,
+        hook: 'Complex number ko "i" se multiply karna matlab Argand plane me 90° anti-clockwise ghumana!',
+        story: 'Real line sirf aage-peeche chalti hai. Jaise hi "i" aaya, number 90° upar chadh gaya! Aur ω (cube root of unity) toh ek triangle banata hai jiske teeno corners ka sum 1 + ω + ω² = 0 hota hai.',
+        science: 'Euler form z = r e^(iθ) multiplication ko rotation bana deta hai: multiply by e^(iα) rotates vector by angle α. Coni theorem uses this for triangles/squares.',
+        formula: 'i² = -1, i⁴ = 1 | 1 + ω + ω² = 0, ω³ = 1 | |z₁ + z₂| ≤ |z₁| + |z₂| | z·z̄ = |z|²',
+        jeeBattle: 'Find (1 + ω - ω²)⁶. Sol: Since 1 + ω = -ω², expression = (-2ω²)⁶ = 64 ω¹² = 64(1) = 64!',
+        trap: 'TRAP ALERT: Arg(z) principal value hamesha (-π, π] me hoti hai; quadrant check kiye bina tan⁻¹(y/x) mat lagana!',
+        memoryLock: 'Multiply by i = 90° rotation! 1 + ω + ω² = 0, ω³ = 1!',
+        voiceSummary: 'Boss, Complex Numbers me kisi bhi vector ko i se multiply karne ka matlab 90 degree anti-clockwise ghumana hai. Aur cube roots of unity ke do golden rules: 1 plus omega plus omega-square equals 0, aur omega cube equals 1!'
+      },
+      {
+        id: 'bayes_theorem',
+        subject: 'Maths',
+        cls: '12',
+        title: 'Bayes Theorem (Reverse Probability)',
+        keywords: ['bayes', 'conditional probability', 'total probability'],
+        exclude: [],
+        priority: 85,
+        hook: 'Result pehle hi aa chuka hai — ab peeche mudkar batana hai ki ye galti kis bag/machine ne ki!',
+        story: '3 bags hain aur ek Red ball nikal chuki hai. Ab Bayes bolta hai: "Bhai, Red ball toh mil gayi, par kya chance hai ki wo Bag 2 se aayi thi?" Formula simple hai: Jis raste se chahiye wo UPAR, aur saare possible raste NEECHE!',
+        science: 'Bayes Theorem updates prior probability using conditional likelihood. Denominator hamesha Total Probability P(A) hota hai.',
+        formula: 'P(Eᵢ | A) = [ P(Eᵢ)·P(A | Eᵢ) ] / Σ [ P(Eⱼ)·P(A | Eⱼ) ]',
+        jeeBattle: 'Bag 1 (3R, 2B), Bag 2 (2R, 3B). One bag chosen at random, Red ball drawn. Find P(Bag 1). Sol: [½×(3/5)] / [½×(3/5) + ½×(2/5)] = 3/5!',
+        trap: 'TRAP ALERT: Denominator me saare mutually exclusive cases add karna mat bhoolna, warna answer > 1 aa jayega!',
+        memoryLock: 'Bayes = Favourable Path / Sum of ALL Possible Paths!',
+        voiceSummary: 'Boss, Bayes Theorem me event ho chuka hota hai aur cause puchte hain. Trick simple hai: jis bag ya machine ka chance pucha hai uska probability path upar rakho, aur neeche sabhi paths ka sum!'
+      },
+      {
+        id: 'matrices_determinants',
+        subject: 'Maths',
+        cls: '12',
+        title: 'Matrices, Adjoint & Cramer Rule',
+        keywords: ['matrix', 'matrices', 'determinant', 'adjoint', 'cramer', 'inverse'],
+        exclude: [],
+        priority: 85,
+        hook: 'Adjoint aur Inverse ke JEE questions me matrix multiply karne ki zaroorat nahi — Determinant properties 5 second me answer deti hain!',
+        story: 'Agar A ek n×n matrix hai toh uska Adjoint thoda sharmila hai — uska determinant |adj A| = |A|^(n-1) hota hai, aur A · adj(A) = |A| I!',
+        science: 'System AX = B: Unique solution if |A| ≠ 0. If |A| = 0 and (adj A)B = 0 -> Infinitely many solutions (usually). If (adj A)B ≠ 0 -> No solution.',
+        formula: '|adj A| = |A|^(n-1) | |kA| = kⁿ |A| | |A⁻¹| = 1/|A| | adj(adj A) = |A|^(n-2) A',
+        jeeBattle: 'If A is 3×3 with |A| = 4, find |2 adj(A)|. Sol: |2 adj A| = 2³ |adj A| = 8 × |A|² = 8 × 16 = 128!',
+        trap: 'TRAP ALERT: |kA| me k bahar nikalte waqt power "n" (order of matrix) lagti hai, sirf k bahar nahi aata!',
+        memoryLock: '|kA| = kⁿ|A| aur |adj A| = |A|^(n-1) — bas ye do formulas har shift me aate hain!',
+        voiceSummary: 'Boss, Matrices aur Determinants me do formulas rat lo: determinant of kA equals k power n into determinant of A, aur determinant of adjoint A equals determinant of A power n-minus-1!'
+      },
+      {
+        id: 'quadratic_equations',
+        subject: 'Maths',
+        cls: '11',
+        title: 'Quadratic Equations (Roots & Location)',
+        keywords: ['quadratic', 'discriminant', 'sum of roots', 'location of roots'],
+        exclude: [],
+        priority: 80,
+        hook: 'ax² + bx + c = 0 ek U-shaped katora hai — agar a > 0 toh seedha katora, a < 0 toh ulta katora!',
+        story: 'Roots α, β kahan baithenge? Bas 3 cheezein check karo: D ≥ 0 (katore ne x-axis ko touch kiya), f(k) ka sign, aur vertex -b/2a ki position!',
+        science: 'Sum of roots α + β = -b/a, Product αβ = c/a. Common roots, symmetric expressions, and Location of Roots JEE ke favorite hain.',
+        formula: 'x = (-b ± √(b²-4ac)) / 2a | D = b² - 4ac | Both roots > k: D≥0, a·f(k)>0, -b/2a > k',
+        jeeBattle: 'If α, β are roots of x² - 5x + 6 = 0, find α² + β². Sol: α+β = 5, αβ = 6 -> α² + β² = 25 - 12 = 13.',
+        trap: 'TRAP ALERT: Agar coefficient "a" zero ho sakta hai toh equation linear ban jati hai — a ≠ 0 check karna mat bhoolna!',
+        memoryLock: 'Location of roots = 3 checks: D, a·f(k), and Vertex (-b/2a)!',
+        voiceSummary: 'Boss, Quadratic Equations me alpha plus beta minus b by a, aur alpha beta c by a. Location of roots ke liye hamesha 3 checks lagao: Discriminant D, a into f(k), aur vertex minus b by 2a!'
+      },
+      {
+        id: 'vectors_3d',
+        subject: 'Maths',
+        cls: '12',
+        title: 'Vectors & 3D Geometry (Shortest Distance)',
+        keywords: ['vector', '3d geometry', 'shortest distance', 'skew lines', 'dot product', 'cross product'],
+        exclude: [],
+        priority: 85,
+        hook: 'JEE Main me 3D Geometry ke 2-3 free ke questions aate hain — bas Skew Lines ka Shortest Distance formula yaad rakho!',
+        story: 'Do hawai jahaz (Skew Lines) alag-alag heights par bina takraye guzar rahe hain. Unke beech ki sabse chhoti doori nikaalne ke liye dono ke direction vectors ka Cross Product (b₁ × b₂) common normal deta hai!',
+        science: 'Dot product a·b = |a||b|cosθ gives angle/projection. Cross product a×b gives perpendicular vector & area. Shortest distance between skew lines r = a₁ + λb₁ and r = a₂ + μb₂.',
+        formula: 'SD (Skew) = |(a₂ - a₁) · (b₁ × b₂)| / |b₁ × b₂| | Parallel Lines: |(a₂ - a₁) × b| / |b|',
+        jeeBattle: 'Projection of vector a on b = (a · b) / |b|. Agar a ⊥ b, toh a · b = 0.',
+        trap: 'TRAP ALERT: Agar b₁ aur b₂ parallel (proportional) hain toh b₁ × b₂ = 0 ho jayega — tab Parallel Lines wala formula lagana!',
+        memoryLock: 'Skew Lines SD = Box product / |b₁ × b₂|! Free 4 marks in JEE Main!',
+        voiceSummary: 'Boss, Vectors aur 3D Geometry JEE ka sabse scoring chapter hai. Skew lines ka shortest distance hota hai modulus of (a2 minus a1) dot (b1 cross b2) divided by mod of b1 cross b2!'
+      },
+      {
+        id: 'conic_parabola',
+        subject: 'Maths',
+        cls: '11',
+        title: 'Parabola & Conics (Parametric & Focal Chord)',
+        keywords: ['parabola', 'conic', 'focal chord', 'latus rectum', 'ellipse', 'hyperbola'],
+        exclude: [],
+        priority: 80,
+        hook: 'Parabola y² = 4ax ki har problem "t" (parametric point at², 2at) ke bharose 2 line me solve ho jati hai!',
+        story: 'Parabola par koi bhi point lena ho toh (x, y) mat maano, (at², 2at) maano! Aur agar chord Focus (a, 0) se guzri (Focal Chord), toh dono ends t₁ aur t₂ ka product hamesha t₁t₂ = -1 hota hai!',
+        science: 'Standard parabola y² = 4ax has Focus (a,0), Directrix x = -a, Latus Rectum = 4a. Tangent at t: ty = x + at².',
+        formula: 'Point: (at², 2at) | Focal Chord: t₁t₂ = -1 | Length of Focal Chord = a(t + 1/t)² | Tangent: y = mx + a/m',
+        jeeBattle: 'If one end of focal chord of y² = 8x is (2, 4), find the other end. Sol: 4a = 8 => a = 2. 2at₁ = 4 => t₁ = 1. So t₂ = -1/t₁ = -1 => Point = (2(-1)², 2(2)(-1)) = (2, -4)!',
+        trap: 'TRAP ALERT: Tangent y = mx + a/m sirf y² = 4ax ke liye hai; x² = 4ay ke liye y = mx - am² hota hai!',
+        memoryLock: 'Focal Chord of Parabola: t₁t₂ = -1! Tangent: ty = x + at²!',
+        voiceSummary: 'Boss, Parabola y-square equals 4ax me parametric point (at-square, 2at) use karo. Sabse important JEE trick: Focal chord ke dono ends ke liye t1 into t2 equals minus 1 hota hai!'
+      },
+      {
+        id: 'limits_lhopital',
+        subject: 'Maths',
+        cls: '11',
+        title: 'Limits (0/0, 1^∞ Form & L-Hopital)',
+        keywords: ['limit', 'limits', 'lhopital', 'l hospital', 'indeterminate'],
+        exclude: [],
+        priority: 80,
+        hook: 'Jab bhi 0/0 ya ∞/∞ dikhe, L-Hopital bolta hai: "Upar aur neeche ko alag-alag differentiate maar do!"',
+        story: '7 Indeterminate forms me sabse zyada JEE me aati hai 1^∞ form. Jab base 1 ki taraf aur power ∞ ki taraf jaye, toh e^(lim (base - 1) × power) laga kar 3 second me answer nikaal lo!',
+        science: 'Standard limits: sinx/x -> 1, (eˣ-1)/x -> 1, ln(1+x)/x -> 1 as x->0. For 1^∞: lim f(x)^g(x) = e^(lim [f(x)-1]g(x)).',
+        formula: '1^∞ Trick: e^(lim (f(x)-1)·g(x)) | L-Hopital: lim f(x)/g(x) = lim f\'(x)/g\'(x) (only for 0/0 or ∞/∞)',
+        jeeBattle: 'Find lim(x→0) (1 + 3x)^(2/x). Sol: 1^∞ form -> e^(lim 3x · 2/x) = e⁶!',
+        trap: 'TRAP ALERT: L-Hopital bina check kiye mat lagana — agar form 0/0 ya ∞/∞ nahi hai toh galat answer aayega!',
+        memoryLock: '1^∞ dikhe toh e^((base - 1) × power)! 0/0 dikhe toh L-Hopital ya Expansion!',
+        voiceSummary: 'Boss, Limits me jab bhi 1 power infinity form dikhe, direct e power limit (base minus 1) into power laga do. Aur 0 by 0 form me upar neeche differentiate karne wala L-Hopital rule best hai!'
+      }
+    ];
+
+    // Extra exact topics for instant Q&A without cluttering the 24-card grid (40+ total coverage!)
+    const EXTRA_TOPICS = [
+      {
+        id: 'pn_junction',
+        subject: 'Physics',
+        cls: '12',
+        title: 'P-N Junction Diode (Forward & Reverse Bias)',
+        keywords: ['p-n junction', 'pn junction', 'depletion layer', 'forward bias', 'reverse bias'],
+        exclude: ['zener', 'rectifier'],
+        priority: 88,
+        hook: 'P-type (Holes) aur N-type (Electrons) padosi bane toh border par ek "No-Man\'s Land" (Depletion Layer) ban gayi!',
+        story: 'Forward bias me battery (+ to P, - to N) dhakka maarti hai toh depletion layer patli hokar current behne deti hai. Reverse bias me battery ulta khinchti hai toh border aur chauda ho jata hai aur current ruk jata hai!',
+        science: 'P-side me majority holes, N-side me majority electrons. Diffusion se depletion region aur barrier potential (Si ≈ 0.7V, Ge ≈ 0.3V) banta hai.',
+        formula: 'Ideal Diode: Forward R = 0 (Short), Reverse R = ∞ (Open) | Si Barrier ≈ 0.7V, Ge ≈ 0.3V',
+        jeeBattle: 'Agar diode ka P-side +5V aur N-side +2V par hai, toh V_p > V_n => Forward Biased (ON)!',
+        trap: 'TRAP ALERT: Forward bias me depletion width GHAT-TI hai aur barrier height kam hoti hai; Reverse bias me BADH-TI hai!',
+        memoryLock: 'P > N = Forward (ON, thin barrier)! N > P = Reverse (OFF, thick barrier)!',
+        voiceSummary: 'Boss, PN junction me agar P-side ka potential N-side se zyada hai toh diode forward bias me ON hoga aur depletion layer patli hogi. Ulta hone par reverse bias me OFF ho jayega!'
+      },
+      {
+        id: 'logic_gates',
+        subject: 'Physics',
+        cls: '12',
+        title: 'Logic Gates (AND, OR, NOT, NAND, NOR)',
+        keywords: ['logic gate', 'logic gates', 'nand', 'nor', 'xor', 'boolean', 'truth table'],
+        exclude: [],
+        priority: 90,
+        hook: 'NAND aur NOR do "Universal Boss" hain — inse duniya ka koi bhi gate banaya ja sakta hai!',
+        story: 'AND bolta hai "Dono 1 honge tabhi 1 dunga". OR bolta hai "Koi ek bhi 1 ho jaye toh 1 dunga". NOT sabka ulta karta hai. Aur De Morgan bolta hai: "Line todo, sign badlo!"',
+        science: 'Universal Gates: NAND and NOR. De Morgan Laws: (A+B)\' = A\'·B\' and (A·B)\' = A\' + B\'. XOR = A\'B + AB\' (high when inputs are different).',
+        formula: 'AND: Y = A·B | OR: Y = A+B | NAND: Y = (A·B)\' | NOR: Y = (A+B)\' | XOR: Y = A ⊕ B',
+        jeeBattle: 'A NAND gate with both inputs tied together acts as? Sol: (A·A)\' = A\' -> NOT gate!',
+        trap: 'TRAP ALERT: Bubble (chhota circle) output pe laga ho toh samajh jao wahan NOT laga hai!',
+        memoryLock: 'De Morgan: Break the bar, change the sign (+ ↔ ·)! NAND & NOR are Universal!',
+        voiceSummary: 'Boss, Logic Gates JEE Main ka sabse easy 4-mark topic hai. NAND aur NOR universal gates hain, aur De Morgan theorem yaad rakho: bar todo aur dot ko plus me badal do!'
+      },
+      {
+        id: 'kirchhoff_laws',
+        subject: 'Physics',
+        cls: '12',
+        title: 'Kirchhoff Laws (KCL & KVL)',
+        keywords: ['kirchhoff', 'kcl', 'kvl', 'junction rule', 'loop rule'],
+        exclude: [],
+        priority: 88,
+        hook: 'Junction par jitna paisa (current) aayega, utna hi jayega — KCL bole toh Charge Conservation!',
+        story: 'KCL junction ka hisaab rakhta hai (ΣI_in = ΣI_out). KVL ek round trip hai: poora circuit ghumkar wapas usi point par aaoge toh net potential change ΣΔV = 0!',
+        science: 'KCL = Conservation of Charge (ΣI = 0 at node). KVL = Conservation of Energy (ΣV = 0 in closed loop).',
+        formula: 'KCL: ΣI = 0 | KVL: ΣE - ΣIR = 0 | Current direction me resistor cross karne par -IR!',
+        jeeBattle: 'KCL is based on conservation of ____ and KVL on ____? Sol: Charge and Energy respectively!',
+        trap: 'TRAP ALERT: Battery ke -ve se +ve jaate hain toh +E lete hain, aur +ve se -ve jaate hain toh -E!',
+        memoryLock: 'KCL = Charge Conservation! KVL = Energy Conservation!',
+        voiceSummary: 'Boss, Kirchhoff ka pehla law KCL charge conservation pe based hai, aur doosra law KVL energy conservation pe. Loop me current ki direction me jaoge toh minus IR lena!'
+      },
+      {
+        id: 'wheatstone_bridge',
+        subject: 'Physics',
+        cls: '12',
+        title: 'Wheatstone Bridge (Balanced Condition)',
+        keywords: ['wheatstone', 'wheatstone bridge', 'meter bridge'],
+        exclude: ['rectifier'],
+        priority: 95,
+        hook: 'Jab aamne-saamne ke resistors ka product barabar ho (P·S = Q·R), toh beech wala Galvanometer sookh jata hai (I_g = 0)!',
+        story: 'Do raaste bilkul barabar slope pe hain toh beech ke bridge se koi paani nahi behta. Isliye beech wala resistor R_g circuit se hata kar simple series-parallel solve kar sakte ho!',
+        science: 'Balanced Wheatstone Bridge occurs when P/Q = R/S. At balance, potential at B equals potential at D, so no current flows through the central branch.',
+        formula: 'Balance: P/Q = R/S (or P·S = Q·R) | Meter Bridge: R/S = l / (100 - l)',
+        jeeBattle: '4 resistors 2Ω, 4Ω, 3Ω, 6Ω form a bridge with 10Ω in center. Find R_eq. Sol: 2×6 = 4×3 (12=12 Balanced!). Ignore 10Ω -> (2+4) || (3+6) = 6 || 9 = 54/15 = 3.6Ω!',
+        trap: 'TRAP ALERT: Battery aur Galvanometer ki position swap karne par bhi Balance Condition P/Q = R/S SAME rehti hai!',
+        memoryLock: 'Cross multiply barabar (P·S = Q·R) = Beech wala resistor GAYAB!',
+        voiceSummary: 'Boss, Wheatstone Bridge me agar P by Q equals R by S hai toh bridge balanced hai. Beech wale galvanometer ya resistor ko hata do, aur upar-neeche series-parallel se R-equivalent nikaal lo!'
+      },
+      {
+        id: 'biot_savart_ampere',
+        subject: 'Physics',
+        cls: '12',
+        title: 'Biot-Savart & Ampere Circuital Law',
+        keywords: ['biot savart', 'biot-savart', 'ampere law', 'ampere circuital', 'magnetic field wire', 'solenoid'],
+        exclude: [],
+        priority: 88,
+        hook: 'Current chalta hai toh aas-paas magnetic field ka chakravyuh bana deta hai — Right Hand Thumb pakdo aur direction paao!',
+        story: 'Biot-Savart chhote se wire piece dl ka field batata hai, jabki Ampere Law symmetric wires/solenoid ke liye Gauss Law ka magnetic bhai hai!',
+        science: 'dB = (μ₀/4π) (I dl sinθ / r²). Ampere Law: ∮ B · dl = μ₀ I_enclosed.',
+        formula: 'Infinite Wire: B = μ₀I / (2πr) | Circular Loop Center: B = μ₀I / (2R) | Solenoid: B = μ₀nI',
+        jeeBattle: 'Magnetic field inside a long solenoid of 1000 turns/m carrying 2A: B = 4π×10⁻⁷ × 1000 × 2 = 8π×10⁻⁴ T.',
+        trap: 'TRAP ALERT: Solenoid ke bilkul END par magnetic field center ka AADHA (½ μ₀nI) hota hai!',
+        memoryLock: 'Wire: μ₀I/2πr | Loop: μ₀I/2R | Solenoid: μ₀nI (End pe aadha)!',
+        voiceSummary: 'Boss, straight infinite wire ka magnetic field mu-not I by 2 pi r, circular loop ke center pe mu-not I by 2R, aur solenoid ke andar mu-not n I hota hai!'
+      },
+      {
+        id: 'faraday_lenz',
+        subject: 'Physics',
+        cls: '12',
+        title: 'Faraday & Lenz Law (EMI)',
+        keywords: ['faraday', 'lenz', 'electromagnetic induction', 'emi', 'motional emf', 'induced emf'],
+        exclude: [],
+        priority: 88,
+        hook: 'Lenz Law nature ka sabse bada "dheet" rule hai: jo usko change karega, wo usi ko oppose karega!',
+        story: 'Magnet paas aaye toh coil bolegi "Mat aa!" (same pole banake repel karegi). Magnet door jaye toh bolegi "Mat ja!" (opposite pole banake attract karegi).',
+        science: 'Faraday Law: Induced EMF e = -N dΦ/dt. Minus sign Lenz Law (Energy Conservation) dikhata hai. Motional EMF in rod: e = Bvl.',
+        formula: 'e = -N dΦ/dt | Motional EMF: e = B v l | Rotating Rod: e = ½ B ω l² | Induced Charge: q = ΔΦ / R',
+        jeeBattle: 'Induced charge q = ΔΦ / R depends on TIME? Sol: NO! Induced EMF time pe depend karta hai, par total charge q time se independent hota hai!',
+        trap: 'TRAP ALERT: Rotating rod ke end aur center ke beech EMF = ½ Bωl² hota hai, Bωl² nahi!',
+        memoryLock: 'Lenz = Energy Conservation! q = ΔΦ/R (Time se independent)!',
+        voiceSummary: 'Boss, Faraday Law kehta hai e equals minus N d-phi by dt. Lenz law energy conservation pe based hai aur motional EMF ka formula B v l hota hai!'
+      },
+      {
+        id: 'thermodynamics_carnot',
+        subject: 'Physics',
+        cls: '11',
+        title: 'Thermodynamics, First Law & Carnot Engine',
+        keywords: ['thermodynamics', 'carnot', 'entropy', 'first law', 'adiabatic', 'isothermal'],
+        exclude: [],
+        priority: 85,
+        hook: 'Garmi (Q) di toh system thoda khud garam hoga (ΔU) aur thoda kaam (W) karega: Q = ΔU + W!',
+        story: 'Carnot Engine duniya ka sabse ideal engine hai, par wo bhi 100% efficient nahi ho sakta — sink ko kuch heat deni hi padti hai!',
+        science: 'Isothermal: T const (ΔU=0, Q=W). Adiabatic: Q=0 (PV^γ = const, ΔU = -W). Carnot efficiency depends ONLY on temperatures (in Kelvin!).',
+        formula: 'Q = ΔU + W | ΔU = n C_v ΔT | η_carnot = 1 - T_sink / T_source (in Kelvin!)',
+        jeeBattle: 'Carnot engine works between 27°C and 327°C. Find η. Sol: T₂ = 300K, T₁ = 600K. η = 1 - 300/600 = 0.5 = 50%!',
+        trap: 'TRAP ALERT: Carnot formula me temperatures HAMESHA Kelvin me rakhna, Celsius me rakha toh answer galat!',
+        memoryLock: 'Q = ΔU + W | Carnot η = 1 - T_low/T_high (Always in Kelvin)!',
+        voiceSummary: 'Boss, Thermodynamics me First Law hai Q equals delta U plus W, aur Carnot efficiency 1 minus T_sink by T_source hoti hai — bas temperature hamesha Kelvin me rakhna!'
+      },
+      {
+        id: 'bohr_model',
+        subject: 'Physics',
+        cls: '12',
+        title: 'Bohr Atomic Model (Hydrogen Spectrum)',
+        keywords: ['bohr', 'hydrogen spectrum', 'lyman', 'balmer', 'rydberg', 'atomic structure'],
+        exclude: [],
+        priority: 85,
+        hook: 'Electron sirf unhi VIP orbits me ghum sakta hai jahan uska Angular Momentum nh/2π ho!',
+        story: 'Bohr ne bola: "Electron har jagah nahi bhatak sakta! NEECHE (n=1) pe energy -13.6 eV hai, upar jaane pe energy badhti hai aur radius n² se failta hai."',
+        science: 'Valid only for single-electron species (H, He⁺, Li²⁺). Lyman = UV, Balmer = Visible, Paschen = IR.',
+        formula: 'r_n = 0.529 (n²/Z) Å | v_n = 2.18×10⁶ (Z/n) m/s | E_n = -13.6 (Z²/n²) eV | 1/λ = R Z² (1/n₁² - 1/n₂²)',
+        jeeBattle: 'Find ionization energy of He⁺ from ground state. Sol: Z=2, n=1 -> E₁ = -13.6 × 4 = -54.4 eV. So IE = +54.4 eV!',
+        trap: 'TRAP ALERT: Kinetic Energy K = +|E|, aur Potential Energy U = 2E (negative) hoti hai! Relation: U = -2K = 2E.',
+        memoryLock: 'E_n = -13.6 Z²/n² eV | U = -2K = 2E | Balmer = Visible!',
+        voiceSummary: 'Boss, Bohr Model me energy minus 13.6 Z-square by n-square eV hoti hai aur radius 0.529 n-square by Z Angstrom. Yaad rakhna: Potential energy total energy ki double hoti hai!'
+      }
+    ];
+
+    const ALL_TOPICS = [...TOPICS, ...EXTRA_TOPICS];
+
+    // =========================================================================
+    // 3. DYNAMIC NUMERICAL & EQUATION SOLVER (HANDLES MATH/PHYSICS INPUTS!)
+    // =========================================================================
+    function trySolveDynamicProblem(rawText) {
+      const q = rawText.trim();
+
+      // 1) Quadratic Equation: ax^2 + bx + c = 0 (supports x², ^2, spaces)
+      const quadClean = q.replace(/²/g, '^2').replace(/\s+/g, '').toLowerCase();
+      const quadMatch = quadClean.match(/^([+-]?\d*\.?\d*)x\^2([+-]\d*\.?\d*)x([+-]\d+\.?\d*)=0$/);
+      if (quadMatch) {
+        const parseCoeff = (s) => (s === '' || s === '+') ? 1 : (s === '-' ? -1 : parseFloat(s));
+        const a = parseCoeff(quadMatch[1]);
+        const b = parseCoeff(quadMatch[2]);
+        const c = parseFloat(quadMatch[3]);
+        if (a !== 0 && !isNaN(a) && !isNaN(b) && !isNaN(c)) {
+          const D = b * b - 4 * a * c;
+          let rootsText = '';
+          if (D > 0) {
+            const r1 = ((-b + Math.sqrt(D)) / (2 * a)).toFixed(3).replace(/\.?0+$/, '');
+            const r2 = ((-b - Math.sqrt(D)) / (2 * a)).toFixed(3).replace(/\.?0+$/, '');
+            rootsText = `Real & Distinct Roots: <b>x₁ = ${r1}</b>, <b>x₂ = ${r2}</b>`;
+          } else if (D === 0) {
+            const r = (-b / (2 * a)).toFixed(3).replace(/\.?0+$/, '');
+            rootsText = `Real & Equal Roots: <b>x = ${r}</b>`;
+          } else {
+            const real = (-b / (2 * a)).toFixed(2);
+            const imag = (Math.sqrt(-D) / (2 * a)).toFixed(2);
+            rootsText = `Complex Roots: <b>${real} ± ${imag}i</b>`;
+          }
+          return {
+            title: `Solved: ${q}`,
+            subject: 'Maths',
+            cls: '11',
+            hook: 'Quadratic equation mili? J.E.E.V.I.S. ne 1 millisecond me Discriminant nikaal diya!',
+            science: `Given: a = ${a}, b = ${b}, c = ${c}.<br>Step 1: Discriminant D = b² - 4ac = (${b})² - 4(${a})(${c}) = <b>${D}</b>.<br>Step 2: Apply Sridharacharya Formula x = (-b ± √D) / 2a.<br>Step 3: ${rootsText}`,
+            formula: `Sum of roots (α+β) = ${(-b/a).toFixed(2)} | Product (αβ) = ${(c/a).toFixed(2)} | D = ${D}`,
+            memoryLock: 'Pehle D = b² - 4ac check karo, phir (-b ± √D)/2a lagao!',
+            voiceSummary: `Boss, aapki quadratic equation ka discriminant ${D} aaya hai. ${D >= 0 ? 'Real roots mil gaye hain, screen par steps dekho!' : 'D negative hai, isliye complex roots aaye hain!'}`
+          };
+        }
+      }
+
+      // 2) Kinematics: u=..., a=..., t=...
+      const uM = q.match(/u\s*=\s*([+-]?\d+\.?\d*)/i);
+      const aM = q.match(/a\s*=\s*([+-]?\d+\.?\d*)/i);
+      const tM = q.match(/t\s*=\s*([+-]?\d+\.?\d*)/i);
+      if (uM && aM && tM) {
+        const u = parseFloat(uM[1]), a = parseFloat(aM[1]), t = parseFloat(tM[1]);
+        const v = u + a * t;
+        const s = u * t + 0.5 * a * t * t;
+        return {
+          title: `Kinematics Solver (u=${u}, a=${a}, t=${t})`,
+          subject: 'Physics',
+          cls: '11',
+          hook: 'Newton ke 3 equations of motion taiyaar hain Boss!',
+          science: `Given: u = ${u} m/s, a = ${a} m/s², t = ${t} s.<br>Step 1: Final Velocity v = u + at = ${u} + (${a})(${t}) = <b>${v} m/s</b>.<br>Step 2: Displacement s = ut + ½at² = ${u}(${t}) + 0.5(${a})(${t})² = <b>${s} m</b>.`,
+          formula: `v = u + at = ${v} m/s | s = ut + ½at² = ${s} m | v² = u² + 2as`,
+          memoryLock: 'Constant acceleration ke liye hi ye 3 equations lagti hain!',
+          voiceSummary: `Boss, v equals u plus a t se final velocity ${v} meter per second aur displacement ${s} meter aaya hai!`
+        };
+      }
+
+      // 3) Ohm's Law: V=..., R=... or I=...
+      const vM = q.match(/v\s*=\s*(\d+\.?\d*)/i);
+      const rM = q.match(/r\s*=\s*(\d+\.?\d*)/i);
+      if (vM && rM) {
+        const V = parseFloat(vM[1]), R = parseFloat(rM[1]);
+        if (R > 0) {
+          const I = (V / R).toFixed(3).replace(/\.?0+$/, '');
+          const P = (V * V / R).toFixed(2).replace(/\.?0+$/, '');
+          return {
+            title: `Ohm's Law Solver (V=${V}V, R=${R}Ω)`,
+            subject: 'Physics',
+            cls: '12',
+            hook: 'Voltage aur Resistance diya? Current aur Power turant hazir hai!',
+            science: `Given: V = ${V} V, R = ${R} Ω.<br>Step 1: Current I = V / R = ${V} / ${R} = <b>${I} A</b>.<br>Step 2: Power P = V² / R = <b>${P} W</b>.`,
+            formula: `V = IR | I = ${I} A | P = VI = ${P} W`,
+            memoryLock: 'V = IR, P = VI = I²R = V²/R!',
+            voiceSummary: `Boss, Ohm's law se current ${I} Ampere aur power ${P} Watt nikli hai!`
+          };
+        }
+      }
+
+      // 4) Pure Arithmetic expression (e.g. "25 * 4 + 10", "(12+8)/4")
+      if (/^[\d\s+\-*/().^]+$/.test(q) && /[\+\-\*/\^]/.test(q)) {
+        try {
+          const expr = q.replace(/\^/g, '**');
+          const res = Function('"use strict";return (' + expr + ')')();
+          if (typeof res === 'number' && isFinite(res)) {
+            const cleanRes = Number.isInteger(res) ? res : parseFloat(res.toFixed(4));
+            return {
+              title: `Quick Calc: ${q}`,
+              subject: 'Maths',
+              cls: '11',
+              hook: 'Calculation complete, Boss!',
+              science: `Expression: <code>${q}</code><br>Exact Result = <b class="text-cyan-300 text-base">${cleanRes}</b>`,
+              formula: `${q} = ${cleanRes}`,
+              memoryLock: 'BODMAS order hamesha follow hota hai!',
+              voiceSummary: `Boss, iska answer ${cleanRes} hai!`
+            };
+          }
+        } catch (e) {}
+      }
+
+      return null;
+    }
+
+    // =========================================================================
+    // 4. STRICT DISAMBIGUATED MATCHER + SMART GENERAL TOPIC ANALYZER
+    // =========================================================================
+    function matchExactTopic(query) {
+      const q = query.toLowerCase().trim();
+      let bestTopic = null;
+      let bestScore = 0;
+
+      for (const t of ALL_TOPICS) {
+        // Check strict exclusion first (e.g., if query has "bridge", NEVER match center-tap full_wave_rectifier)
+        if (t.exclude && t.exclude.some(ex => q.includes(ex))) continue;
+
+        let score = 0;
+        for (const kw of t.keywords) {
+          if (q === kw) {
+            score = Math.max(score, 200 + t.priority + kw.length * 5);
+          } else if (q.includes(kw)) {
+            score = Math.max(score, 100 + t.priority + kw.length * 4);
+          }
+        }
+        // Also check title words
+        const titleLower = t.title.toLowerCase();
+        if (q.length > 3 && titleLower.includes(q)) {
+          score = Math.max(score, 140 + t.priority);
+        }
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestTopic = t;
+        }
+      }
+      return bestScore >= 100 ? bestTopic : null;
+    }
+
+    function buildSmartCustomTopicReply(query) {
+      const q = query.trim();
+      const ql = q.toLowerCase();
+
+      // Guess subject accurately from keywords
+      let subj = 'JEE PCM';
+      if (/diode|transistor|lens|mirror|ray|wave|optic|force|motion|newton|friction|work|energy|power|gravitation|fluid|bernoulli|doppler|shm|oscillation|capacit|resistor|current|magnet|flux|induction|ac|lcr|transformer|nuclear|decay|half life|semiconductor/.test(ql)) {
+        subj = 'Physics';
+      } else if (/mol|atom|orbit|bond|hybrid|acid|base|ph|buffer|equilibrium|enthalpy|gibbs|electro|redox|alkane|alkene|alkyne|alcohol|aldehyde|ketone|amine|benzene|phenol|haloalkane|polymer|biomolecule|d block|f block|p block|s block|isomer|iupac/.test(ql)) {
+        subj = 'Chemistry';
+      } else if (/sin|cos|tan|trig|log|set|relation|function|deriv|diff|integ|area|circle|ellipse|hyperbola|straight line|slope|permut|combin|probab|binom|sequence|series|ap|gp|hp|vector|plane|determinant|matrix/.test(ql)) {
+        subj = 'Maths';
+      }
+
+      // Clean topic name from filler words
+      const cleanName = q
+        .replace(/\b(explain|karo|samjhao|samjha|batao|bata|what is|define|detail|me|in|hindi|hinglish|bhai|jarvis|jeevis|please|pls|ka|ki|ke)\b/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim() || q;
+
+      return {
+        title: `${cleanName} (${subj})`,
+        subject: subj,
+        cls: '11/12',
+        isCustom: true,
+        hook: `Sidha "${cleanName}" pe focus karte hain Boss — bina kisi confusion ke!`,
+        story: `Exam me jab bhi <b>"${cleanName}"</b> dikhe, 3 cheezein turant check karo: (1) Basic definition & physical/chemical meaning kya hai, (2) Kaunse conditions/assumptions apply hote hain, aur (3) Unit/Sign convention kya hai.`,
+        science: `<b>Last-Minute Exam Blueprint for "${cleanName}":</b><br>
+          • <b>Step 1 (Core Idea):</b> Is topic me hamesha cause-and-effect dekho — input badalne se output par kya asar padta hai.<br>
+          • <b>Step 2 (NCERT Line):</b> MP Board aur JEE Main dono me iske direct statements aur graphs/diagrams se questions aate hain.<br>
+          • <b>Step 3 (Solving Trick):</b> Question me jo values given hain unhe SI units me likho, phir exact relation lagao.`,
+        formula: `Tip: Agar "${cleanName}" ke kisi specific numerical ya formula me atke ho, toh exact values (jaise u=10, a=2, t=5 ya equation x²-5x+6=0) likho — main turant solve kar dunga!`,
+        trap: `Common Mistake: "${cleanName}" me students aksar units convert karna ya sign (+ / -) check karna bhool jate hain.`,
+        memoryLock: `Focus on "${cleanName}" -> Condition check -> Formula -> Units!`,
+        voiceSummary: `Boss, ${cleanName} ke liye simple exam trick: pehle core condition aur SI units check karo, phir direct formula lagao. Agar iska koi numerical solve karwana hai toh numbers bol do!`
+      };
+    }
+
+    // =========================================================================
+    // 5. STRESS BUSTER DATA (NON-REPEATING)
+    // =========================================================================
+    const STRESS_ROASTS = [
+      'Arey Boss! Tension lene se syllabus kam nahi hota, bas baal kam hote hain! Ek chhota topic uthao, 15 minute padho, aur aage badho.',
+      'Sun Boss: JEE ek marathon hai, 100-meter sprint nahi. Aaj agar 2 formulas bhi pakke ho gaye toh tu kal se aage hai!',
+      'Dimaag ka CPU garam ho gaya hai? 4-7-8 breathing maaro aur paani piyo. Tony Stark bhi suit recharge karta tha!',
+      'Marks kam aane se tu weak nahi ho jata — bas ye pata chalta hai ki kaunse chapter ko thoda pyaar aur revision chahiye!',
+      'Overthinking band kar Boss! Jo chapter aaj mushkil lag raha hai, kal wahi tera 4-mark bonus banega. Chal ek easy quiz khelein!'
+    ];
+
+    function getStressAdviceByLevel(val) {
+      if (val <= 3) return 'Chill mode ON hai Boss! Badhiya mood hai — abhi ek 60s Rapid Fire Quiz ya 25-min Focus session maarte hain!';
+      if (val <= 6) return 'Thoda exam pressure hai, bilkul normal hai. Ek kaam karo: sirf 1 chhota topic (jaise Logic Gates ya Bridge Rectifier) revise karo, confidence turant wapas aayega!';
+      return 'Alert Boss! Overload ho raha hai. Abhi books band karo 2 minute ke liye, neeche 4-7-8 Arc Breathing start karo. Hum ek-ek step karke sab handle kar lenge!';
+    }
+
+    // =========================================================================
+    // 6. MP BOARD + NCERT + JEE CHECKLIST & QUIZ DATA
+    // =========================================================================
+    const PREP_CHECKLIST = [
+      'NCERT Physics Class 12 (Semiconductors, Optics, Electrostatics) Line-by-Line',
+      'NCERT Chemistry Inorganic (Periodic, Coordination, p/d-block) Exceptions',
+      'GOC + Named Reactions (Aldol, Cannizzaro, SN1/SN2) Short Notes',
+      'Modern Physics & Logic Gates (Guaranteed 12-16 Marks in JEE Main)',
+      'Vectors & 3D Geometry Shortest Distance Practice (20 PYQs)',
+      'Matrices, Determinants & Bayes Theorem Formula Sheet',
+      'Electrochemistry (Nernst) & First Order Kinetics Numericals',
+      'MP Board 5-Year Paper + Derivations (Rectifiers, Gauss, Prism)',
+      'Last 3 Years JEE Main January Shift PYQs Timed Practice',
+      'Mistake Notebook Revision (Har Mock Test ke baad)'
+    ];
+
+    const QUIZ_BANK = [
+      { subj: 'Physics', q: 'Bridge Rectifier me har diode par Peak Inverse Voltage (PIV) kitna hota hai?', opts: ['V_m / 2', 'V_m', '2 V_m', '4 V_m'], ans: 1, exp: 'Bridge Rectifier me center-tap nahi hota, isliye PIV = V_m hota hai (jabki Center-Tap FWR me 2V_m hota hai)!' },
+      { subj: 'Physics', q: 'Center-Tap Full Wave Rectifier me agar input AC 50 Hz hai toh output ripple frequency kya hogi?', opts: ['25 Hz', '50 Hz', '100 Hz', '200 Hz'], ans: 2, exp: 'Full Wave Rectifier me dono half cycles use hote hain, isliye f_out = 2 × f_in = 100 Hz!' },
+      { subj: 'Physics', q: 'Zener Diode voltage regulator ke roop me kis bias me kaam karta hai?', opts: ['Forward Bias', 'Reverse Bias', 'Zero Bias', 'AC Bias'], ans: 1, exp: 'Zener Diode hamesha Reverse Bias Breakdown region me constant voltage V_z deta hai.' },
+      { subj: 'Chemistry', q: 'SN2 reaction ke liye reactivity order kya hota hai?', opts: ['3° > 2° > 1°', '1° > 2° > 3°', '2° > 3° > 1°', 'Sab same'], ans: 1, exp: 'SN2 backside attack se hota hai, isliye kam steric hindrance (1° > 2° > 3°) sabse fast hota hai!' },
+      { subj: 'Chemistry', q: 'Inme se kaunse molecule me α-Hydrogen NAHI hai aur wo Cannizzaro dega?', opts: ['CH₃CHO', 'CH₃COCH₃', 'HCHO', 'CH₃CH₂CHO'], ans: 2, exp: 'Formaldehyde (HCHO) me α-carbon hi nahi hai (0 α-H), isliye conc. NaOH me Cannizzaro deta hai.' },
+      { subj: 'Chemistry', q: 'Periodic table me sabse zyada negative Electron Gain Enthalpy kiski hoti hai?', opts: ['Fluorine (F)', 'Chlorine (Cl)', 'Oxygen (O)', 'Nitrogen (N)'], ans: 1, exp: 'F ka size bahut chhota hone se inter-electronic repulsion hota hai, isliye Cl ki Electron Affinity sabse zyada hai!' },
+      { subj: 'Maths', q: '∫ eˣ (sin x + cos x) dx ka direct answer kya hoga?', opts: ['eˣ cos x + C', 'eˣ sin x + C', '-eˣ sin x + C', 'eˣ tan x + C'], ans: 1, exp: '∫ eˣ[f(x) + f\'(x)] dx = eˣ f(x) + C. Yahan f(x) = sin x aur f\'(x) = cos x hai!' },
+      { subj: 'Maths', q: 'Agar A ek 3×3 matrix hai aur |A| = 5, toh |adj A| kitna hoga?', opts: ['5', '15', '25', '125'], ans: 2, exp: '|adj A| = |A|^(n-1) = 5^(3-1) = 5² = 25!' },
+      { subj: 'Maths', q: 'Parabola y² = 4ax ki focal chord ke dono ends (t₁, t₂) ke liye kya sahi hai?', opts: ['t₁ + t₂ = 0', 't₁t₂ = 1', 't₁t₂ = -1', 't₁ = t₂'], ans: 2, exp: 'Focal chord ke liye hamesha t₁ × t₂ = -1 hota hai!' }
+    ];
+
+    // =========================================================================
+    // 7. STUDIO AUDIO & BULLETPROOF MALE VOICE ENGINE (CHROME BUG FIXED)
+    // =========================================================================
+    let availableVoices = [];
+    let selectedVoiceObj = null;
+    let studioAudioCtx = null;
+    let speechSessionId = 0;
+    let audioUnlocked = false;
+
+    function unlockAudioEverywhere() {
+      if (!audioUnlocked) {
+        audioUnlocked = true;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            if (!studioAudioCtx) studioAudioCtx = new AC();
+            if (studioAudioCtx.state === 'suspended') studioAudioCtx.resume();
+          }
+        } catch (e) {}
+        try {
+          if ('speechSynthesis' in window) {
+            const silentUtter = new SpeechSynthesisUtterance('');
+            silentUtter.volume = 0;
+            window.speechSynthesis.speak(silentUtter);
+          }
+        } catch (e) {}
+      }
+    }
+    document.addEventListener('pointerdown', unlockAudioEverywhere, { once: true });
+    document.addEventListener('keydown', unlockAudioEverywhere, { once: true });
+
+    function playStudioChime(type = 'activate') {
+      if (!state.autoSpeak) return;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!studioAudioCtx) studioAudioCtx = new AC();
+        if (studioAudioCtx.state === 'suspended') studioAudioCtx.resume();
+
+        const now = studioAudioCtx.currentTime;
+        const osc = studioAudioCtx.createOscillator();
+        const gain = studioAudioCtx.createGain();
+        osc.type = 'triangle';
+
+        if (type === 'activate') {
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(gain);
+          gain.connect(studioAudioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        } else if (type === 'cadence') {
+          // Audible Iron Man HUD 3-note confirmation when OS TTS is unavailable
+          [523.25, 659.25, 783.99].forEach((freq, i) => {
+            const o = studioAudioCtx.createOscillator();
+            const g = studioAudioCtx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(freq, now + i * 0.11);
+            g.gain.setValueAtTime(0.11, now + i * 0.11);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.15);
+            o.connect(g);
+            g.connect(studioAudioCtx.destination);
+            o.start(now + i * 0.11);
+            o.stop(now + i * 0.11 + 0.16);
+          });
+        }
+      } catch (e) {}
+    }
+
+    function updateVoiceLabelUI() {
+      const lbl = document.getElementById('voiceActiveName');
+      if (!lbl) return;
+      if (selectedVoiceObj) {
+        const shortName = selectedVoiceObj.name.split('(')[0].trim().slice(0, 22);
+        lbl.textContent = `🔊 Play Male Voice (${shortName})`;
+      } else {
+        lbl.textContent = '🔊 Play J.E.E.V.I.S. Male Voice';
+      }
+    }
+
+    function loadVoices() {
+      if (!('speechSynthesis' in window)) return;
+      availableVoices = window.speechSynthesis.getVoices() || [];
+      const dropdown = document.getElementById('voiceSelectDropdown');
+      if (!dropdown) return;
+
+      dropdown.innerHTML = '';
+      const maleKeywords = ['ravi', 'prabhat', 'male', 'daniel', 'alex', 'rishi', 'david', 'mark', 'george', 'guy', 'james', 'arjun', 'google uk english male', 'google hindi'];
+      const sorted = [...availableVoices].sort((a, b) => {
+        const aScore = (a.localService ? 10 : 0) + (maleKeywords.some(k => a.name.toLowerCase().includes(k)) ? 5 : 0) + (a.lang.includes('IN') ? 2 : 0);
+        const bScore = (b.localService ? 10 : 0) + (maleKeywords.some(k => b.name.toLowerCase().includes(k)) ? 5 : 0) + (b.lang.includes('IN') ? 2 : 0);
+        return bScore - aScore;
+      });
+
+      sorted.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.name;
+        opt.textContent = `${v.name} (${v.lang})`;
+        dropdown.appendChild(opt);
+      });
+
+      if (state.voiceName && availableVoices.some(v => v.name === state.voiceName)) {
+        dropdown.value = state.voiceName;
+        selectedVoiceObj = availableVoices.find(v => v.name === state.voiceName);
+      } else if (sorted.length > 0) {
+        selectedVoiceObj = sorted[0];
+        dropdown.value = sorted[0].name;
+      }
+      updateVoiceLabelUI();
+    }
+
+    if ('speechSynthesis' in window) {
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    function setSpeakingVisual(active, caption = '') {
+      const reactor = document.getElementById('arcReactorSvg');
+      const wave = document.getElementById('audioWave');
+      const ticker = document.getElementById('voiceCaptionTicker');
+      if (active) {
+        reactor.classList.remove('reactor-idle');
+        reactor.classList.add('reactor-speaking');
+        wave.classList.add('wave-active', 'opacity-100');
+        if (caption) ticker.textContent = caption;
+      } else {
+        reactor.classList.add('reactor-idle');
+        reactor.classList.remove('reactor-speaking');
+        wave.classList.remove('wave-active', 'opacity-100');
+      }
+    }
+
+    function stopSpeaking() {
+      speechSessionId++;
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      setSpeakingVisual(false);
+    }
+
+    function speakText(text, force = false) {
+      if (!text) return;
+      if (!state.autoSpeak && !force) return;
+      unlockAudioEverywhere();
+
+      const cleanText = text.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+      setSpeakingVisual(true, cleanText);
+      playStudioChime('activate');
+
+      if (!('speechSynthesis' in window)) {
+        playStudioChime('cadence');
+        setTimeout(() => setSpeakingVisual(false), 2000);
+        return;
+      }
+
+      speechSessionId++;
+      const currentSession = speechSessionId;
+
+      // IMPORTANT: Chrome drops speak() if called in the same tick as cancel().
+      // Cancel first, then wait 60ms before speaking!
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+
+      setTimeout(() => {
+        if (currentSession !== speechSessionId) return;
+        if (availableVoices.length === 0) loadVoices();
+
+        const chunks = cleanText.match(/[^.!?]+[.!?]*/g) || [cleanText];
+        let idx = 0;
+        let ttsStartedAtLeastOnce = false;
+
+        // Watchdog: if preview iframe/browser blocks OS TTS within 700ms, play audible HUD chime & show Chrome tip
+        const watchdog = setTimeout(() => {
+          if (!ttsStartedAtLeastOnce && currentSession === speechSessionId) {
+            playStudioChime('cadence');
+            document.getElementById('voiceCaptionTicker').textContent = '⚠️ Preview iframe ne OS Voice block ki hai — "📥 Open in Chrome" dabao full Male Voice ke liye!';
+            setTimeout(() => {
+              if (currentSession === speechSessionId) setSpeakingVisual(false);
+            }, 1800);
+          }
+        }, 700);
+
+        function speakNextChunk() {
+          if (currentSession !== speechSessionId) return;
+          if (idx >= chunks.length) {
+            setSpeakingVisual(false);
+            const hf = document.getElementById('handsFreeChk');
+            if (hf && hf.checked && !isListening) {
+              setTimeout(() => { if (!isListening) toggleMic(); }, 350);
+            }
+            return;
+          }
+          const part = chunks[idx++].trim();
+          if (!part) { speakNextChunk(); return; }
+
+          const utter = new SpeechSynthesisUtterance(part);
+          if (selectedVoiceObj) {
+            utter.voice = selectedVoiceObj;
+            utter.lang = selectedVoiceObj.lang;
+          } else {
+            utter.lang = 'en-IN';
+          }
+          utter.volume = 1.0;
+          utter.rate = state.voiceRate;
+          utter.pitch = state.voicePitch;
+
+          utter.onstart = () => {
+            ttsStartedAtLeastOnce = true;
+            clearTimeout(watchdog);
+            if (currentSession === speechSessionId) setSpeakingVisual(true, cleanText);
+          };
+          utter.onend = () => {
+            if (currentSession === speechSessionId) speakNextChunk();
+          };
+          utter.onerror = () => {
+            if (currentSession === speechSessionId) {
+              clearTimeout(watchdog);
+              playStudioChime('cadence');
+              setSpeakingVisual(false);
+            }
+          };
+
+          try {
+            if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+            window.speechSynthesis.speak(utter);
+          } catch (e) {
+            clearTimeout(watchdog);
+            playStudioChime('cadence');
+            setSpeakingVisual(false);
+          }
+        }
+
+        speakNextChunk();
+      }, 65);
+    }
+
+    // =========================================================================
+    // 8. IRON MAN INSTANT VOICE COMMAND + 700ms FAST-RESPONSE ROUTER
+    // =========================================================================
+    let recognition = null;
+    let isListening = false;
+    let voiceSilenceTimer = null;
+    let lastSubmittedVoice = '';
+
+    function initSpeechRecognition() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return null;
+      const rec = new SR();
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.lang = state.micLang;
+
+      let latestTranscript = '';
+      let submittedThisTurn = false;
+
+      function submitSpokenImmediately(spoken) {
+        if (submittedThisTurn) return;
+        const clean = spoken.trim();
+        if (!clean || clean === lastSubmittedVoice) return;
+        submittedThisTurn = true;
+        lastSubmittedVoice = clean;
+        clearTimeout(voiceSilenceTimer);
+        try { rec.stop(); } catch (e) {}
+        handleUserInput(clean, true);
+        setTimeout(() => { lastSubmittedVoice = ''; }, 1500);
+      }
+
+      rec.onstart = () => {
+        isListening = true;
+        submittedThisTurn = false;
+        latestTranscript = '';
+        stopSpeaking();
+        playStudioChime('activate');
+        document.getElementById('micBtnText').textContent = 'Sun Raha Hoon...';
+        document.getElementById('micBtn').classList.add('ring-2', 'ring-amber-400');
+        document.getElementById('liveVoiceBanner').classList.remove('hidden');
+        document.getElementById('liveVoiceTitle').textContent = '🎙️ J.E.E.V.I.S. Sun Raha Hai...';
+        document.getElementById('liveVoiceText').textContent = 'Bolo Boss...';
+      };
+
+      rec.onresult = (e) => {
+        let interim = '';
+        let finalStr = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const t = e.results[i][0].transcript;
+          if (e.results[i].isFinal) finalStr += t;
+          else interim += t;
+        }
+        latestTranscript = (finalStr || interim).trim();
+        document.getElementById('liveVoiceText').textContent = latestTranscript || 'Sun raha hoon...';
+
+        if (finalStr.trim()) {
+          submitSpokenImmediately(finalStr);
+        } else if (latestTranscript.length >= 3) {
+          // Instant response: 700ms pause after speaking triggers immediate response!
+          clearTimeout(voiceSilenceTimer);
+          voiceSilenceTimer = setTimeout(() => {
+            submitSpokenImmediately(latestTranscript);
+          }, 700);
+        }
+      };
+
+      rec.onerror = () => {
+        isListening = false;
+        clearTimeout(voiceSilenceTimer);
+        document.getElementById('micBtnText').textContent = 'Bol Ke Pucho';
+        document.getElementById('micBtn').classList.remove('ring-2', 'ring-amber-400');
+        document.getElementById('liveVoiceTitle').textContent = '⚠️ Mic Unavailable';
+        document.getElementById('liveVoiceText').textContent = 'Mic blocked hai — neeche type karo ya 1-Tap command dabao, turant jawab milega!';
+      };
+
+      rec.onend = () => {
+        isListening = false;
+        clearTimeout(voiceSilenceTimer);
+        document.getElementById('micBtnText').textContent = 'Bol Ke Pucho';
+        document.getElementById('micBtn').classList.remove('ring-2', 'ring-amber-400');
+        if (!submittedThisTurn && latestTranscript.length >= 3) {
+          submitSpokenImmediately(latestTranscript);
+        }
+      };
+
+      return rec;
+    }
+
+    function toggleMic() {
+      unlockAudioEverywhere();
+      if (isListening && recognition) {
+        recognition.stop();
+        return;
+      }
+      recognition = initSpeechRecognition();
+      if (!recognition) {
+        showToast('Browser mic support nahi karta — neeche type karo Boss!');
+        document.getElementById('chatInput').focus();
+        return;
+      }
+      try { recognition.start(); } catch (e) {}
+    }
+
+    function checkIronManActionCommand(text) {
+      const q = text.toLowerCase();
+      if (/^(stop|chup|mute|band kar|quiet)/.test(q)) {
+        stopSpeaking();
+        showToast('Voice muted, Boss.');
+        return true;
+      }
+      if (q.includes('open quiz') || q.includes('start quiz') || q.includes('quiz start') || q.includes('rapid fire')) {
+        switchTab('quiz');
+        speakText('Launching 60-second JEE Rapid Fire Quiz, Boss!');
+        return true;
+      }
+      if (q.includes('open vault') || q.includes('story vault') || q.includes('pcm vault')) {
+        switchTab('topics');
+        speakText('Opening PCM Story Vault, Boss!');
+        return true;
+      }
+      if (q.includes('open stress') || q.includes('breathing start') || q.includes('cooldown')) {
+        switchTab('stress');
+        speakText('Opening Stress Buster and 4-7-8 Breathing mode, Boss. Relax!');
+        return true;
+      }
+      return false;
+    }
+
+    // =========================================================================
+    // 9. CHAT RENDERING (EXACT TOPIC ONLY + ZERO REPEAT + PIN DIAGRAMS)
+    // =========================================================================
+    const ACK_LINES = [
+      'Locked in, Boss.',
+      'Seedha point pe aate hain, Boss.',
+      'Target acquired.',
+      'Crystal clear breakdown ready hai:'
+    ];
+    let ackIdx = 0;
+
+    function addUserBubble(text) {
+      const box = document.getElementById('chatMessages');
+      const div = document.createElement('div');
+      div.className = 'flex justify-end';
+      div.innerHTML = `<div class="max-w-[82%] rounded-2xl rounded-tr-sm border border-cyan-400/40 bg-cyan-500/20 px-4 py-2.5 text-sm text-cyan-50 shadow">${escapeHtml(text)}</div>`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function addJarvisCard(topicObj, modeUsed) {
+      const box = document.getElementById('chatMessages');
+      const div = document.createElement('div');
+      div.className = 'flex justify-start';
+      const cardId = 'jcard_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+      const ack = ACK_LINES[ackIdx++ % ACK_LINES.length];
+
+      let bodyHtml = '';
+      if (modeUsed === 'hack') {
+        bodyHtml = `
+          <div class="space-y-2 text-xs leading-relaxed text-slate-200">
+            <p class="text-amber-300 font-semibold">⚡ 60-Second Last-Minute Hack:</p>
+            <div class="rounded-lg border border-cyan-500/25 bg-slate-950/70 p-2.5 font-mono text-[11px] text-cyan-200">${topicObj.formula}</div>
+            ${topicObj.trap ? `<p class="text-rose-300"><b>⚠️ ${topicObj.trap}</b></p>` : ''}
+            <p class="text-emerald-300"><b>🔒 Memory Lock:</b> ${topicObj.memoryLock}</p>
+          </div>`;
+      } else if (modeUsed === 'deep') {
+        bodyHtml = `
+          <div class="space-y-2 text-xs leading-relaxed text-slate-200">
+            <p><b>🧠 Concept Unlocked:</b> ${topicObj.science}</p>
+            <div class="rounded-lg border border-cyan-500/25 bg-slate-950/70 p-2.5 font-mono text-[11px] text-cyan-200">${topicObj.formula}</div>
+            ${topicObj.jeeBattle ? `<div class="rounded-lg border border-amber-400/25 bg-amber-500/10 p-2.5 text-amber-100"><b>⚔️ JEE Example:</b> ${topicObj.jeeBattle}</div>` : ''}
+            ${topicObj.trap ? `<p class="text-rose-300"><b>⚠️ ${topicObj.trap}</b></p>` : ''}
+            <p class="text-emerald-300"><b>🔒 Memory Lock:</b> ${topicObj.memoryLock}</p>
+          </div>`;
+      } else {
+        // Default 'comedy' mode — crisp, full JARVIS sequence
+        bodyHtml = `
+          <div class="space-y-2 text-xs leading-relaxed text-slate-200">
+            <p class="text-amber-200"><b>😂 Hook:</b> ${topicObj.hook}</p>
+            ${topicObj.story ? `<p><b>🎬 Story:</b> ${topicObj.story}</p>` : ''}
+            <p><b>🧠 Real Science:</b> ${topicObj.science}</p>
+            <div class="rounded-lg border border-cyan-500/25 bg-slate-950/70 p-2.5 font-mono text-[11px] text-cyan-200">${topicObj.formula}</div>
+            ${topicObj.jeeBattle ? `<div class="rounded-lg border border-amber-400/25 bg-amber-500/10 p-2.5 text-amber-100"><b>⚔️ JEE Battle:</b> ${topicObj.jeeBattle}</div>` : ''}
+            ${topicObj.trap ? `<p class="text-rose-300"><b>⚠️ ${topicObj.trap}</b></p>` : ''}
+            <p class="text-emerald-300"><b>🔒 Memory Lock:</b> ${topicObj.memoryLock}</p>
+          </div>`;
+      }
+
+      // Optional Interactive Pin Diagram
+      let diagramHtml = '';
+      if (topicObj.diagram) {
+        const pinsHtml = topicObj.diagram.pins.map((p, idx) => `
+          <button type="button" data-pin-idx="${idx}" data-card="${cardId}"
+            style="left:${p.x}%; top:${p.y}%;"
+            class="pin-dot absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-amber-300 bg-amber-500 text-[10px] font-extrabold text-slate-950 shadow-lg">
+            ${idx + 1}
+          </button>`).join('');
+
+        diagramHtml = `
+          <div class="mt-3 rounded-xl border border-cyan-500/30 bg-slate-900/90 p-3">
+            <div class="mb-2 flex items-center justify-between text-[11px] font-bold text-cyan-300">
+              <span>📍 ${topicObj.diagram.title}</span>
+              <span class="text-amber-300">Tap Pins 1-${topicObj.diagram.pins.length}</span>
+            </div>
+            <div class="relative mx-auto max-w-md">
+              ${topicObj.diagram.svg}
+              ${pinsHtml}
+            </div>
+            <div id="${cardId}_pinInfo" class="mt-2 rounded-lg border border-amber-400/30 bg-amber-500/10 p-2 text-[11px] text-amber-100">
+              <b>Pin 1 (${topicObj.diagram.pins[0].label}):</b> ${topicObj.diagram.pins[0].detail}
+            </div>
+          </div>`;
+      }
+
+      div.innerHTML = `
+        <div class="max-w-[92%] rounded-2xl rounded-tl-sm border border-cyan-500/30 bg-slate-900/90 p-4 shadow-lg">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-cyan-500/15 pb-2">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-400">${ack}</span>
+              <h4 class="font-hud text-sm font-extrabold text-white">${topicObj.title}</h4>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="rounded bg-cyan-500/20 px-2 py-0.5 text-[10px] font-bold text-cyan-200">${topicObj.subject}</span>
+              <button type="button" class="replay-voice-btn flex items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 py-1 text-[10px] font-bold text-amber-200 hover:bg-amber-500/30">
+                <i data-lucide="volume-2" class="h-3 w-3"></i> Suno
+              </button>
+            </div>
+          </div>
+          ${bodyHtml}
+          ${diagramHtml}
+        </div>`;
+
+      box.appendChild(div);
+      lucide.createIcons({ node: div });
+
+      // Attach Pin Click Handlers
+      if (topicObj.diagram) {
+        div.querySelectorAll('.pin-dot').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = parseInt(btn.dataset.pinIdx, 10);
+            const pin = topicObj.diagram.pins[idx];
+            div.querySelectorAll('.pin-dot').forEach(b => b.classList.remove('pin-active'));
+            btn.classList.add('pin-active');
+            document.getElementById(`${cardId}_pinInfo`).innerHTML = `<b>Pin ${idx + 1} (${pin.label}):</b> ${pin.detail}`;
+            speakText(`${pin.label}. ${pin.detail}`);
+          });
+        });
+      }
+
+      // Attach Replay Voice Button
+      div.querySelector('.replay-voice-btn').addEventListener('click', () => {
+        speakText(topicObj.voiceSummary, true);
+      });
+
+      box.scrollTop = box.scrollHeight;
+      speakText(topicObj.voiceSummary);
+    }
+
+    function addStressChatReply(userMsg) {
+      const box = document.getElementById('chatMessages');
+      const div = document.createElement('div');
+      div.className = 'flex justify-start';
+      const msg = STRESS_ROASTS[state.roastIndex++ % STRESS_ROASTS.length];
+      div.innerHTML = `
+        <div class="max-w-[88%] rounded-2xl rounded-tl-sm border border-amber-400/40 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-50 shadow-lg">
+          <div class="mb-1.5 flex items-center justify-between">
+            <span class="font-hud text-xs font-extrabold text-amber-300">🧘 J.E.E.V.I.S. MIND RESET</span>
+            <button type="button" class="open-breath-inline rounded-lg bg-cyan-500/20 px-2.5 py-1 text-[10px] font-bold text-cyan-200 hover:bg-cyan-500/35">Open 4-7-8 Breathing →</button>
+          </div>
+          <p class="text-sm text-white">${msg}</p>
+        </div>`;
+      box.appendChild(div);
+      div.querySelector('.open-breath-inline').addEventListener('click', () => switchTab('stress'));
+      box.scrollTop = box.scrollHeight;
+      speakText(msg);
+    }
+
+    function handleUserInput(rawText, fromVoice = false) {
+      const text = rawText.trim();
+      if (!text) return;
+
+      // 1. Check Iron Man UI/Voice action commands first
+      if (checkIronManActionCommand(text)) return;
+
+      addUserBubble(text);
+
+      // 2. Check Stress intent
+      const ql = text.toLowerCase();
+      if (state.mode === 'stress' || /stress|tension|dar|darr|exhaust|demotivat|overwhelm|mood off|thak|ro raha|panic/.test(ql)) {
+        addStressChatReply(text);
+        return;
+      }
+
+      // 3. Try Dynamic Numerical / Equation Solver
+      const solved = trySolveDynamicProblem(text);
+      if (solved) {
+        addJarvisCard(solved, state.mode);
+        addXp(10);
+        return;
+      }
+
+      // 4. Try Exact Disambiguated Topic Match
+      const matched = matchExactTopic(text);
+      if (matched) {
+        addJarvisCard(matched, state.mode);
+        addXp(10);
+        return;
+      }
+
+      // 5. Smart General Topic Analyzer (NEVER shows wrong unrelated topic!)
+      const customTopic = buildSmartCustomTopicReply(text);
+      addJarvisCard(customTopic, state.mode);
+      addXp(5);
+    }
+
+    // =========================================================================
+    // 10. PCM STORY VAULT + CHECKLIST + PROGRESS
+    // =========================================================================
+    function renderTopicsGrid() {
+      const grid = document.getElementById('topicsGrid');
+      const q = state.searchQuery.toLowerCase();
+      const filtered = TOPICS.filter(t => {
+        if (state.subjFilter !== 'ALL' && t.subject !== state.subjFilter) return false;
+        if (state.clsFilter !== 'ALL' && t.cls !== state.clsFilter) return false;
+        if (q && !t.title.toLowerCase().includes(q) && !t.keywords.some(k => k.includes(q))) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full rounded-2xl border border-slate-700 bg-slate-900/60 p-8 text-center text-sm text-slate-400">Koi card match nahi hua — "Ask JEEVIS" tab me jaakar seedha puch lo Boss!</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(t => {
+        const isDone = state.revisedIds.includes(t.id);
+        const badgeColor = t.subject === 'Physics' ? 'text-cyan-300 bg-cyan-500/15 border-cyan-500/30'
+          : t.subject === 'Chemistry' ? 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30'
+          : 'text-purple-300 bg-purple-500/15 border-purple-500/30';
+
+        return `
+          <div class="hud-panel flex flex-col justify-between rounded-2xl p-4 transition hover:border-cyan-400/50">
+            <div>
+              <div class="mb-2 flex items-center justify-between gap-2">
+                <span class="rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${badgeColor}">${t.subject} • Cl ${t.cls}</span>
+                ${isDone ? '<span class="text-[10px] font-bold text-emerald-400">✅ Revised</span>' : ''}
+              </div>
+              <h3 class="font-hud text-sm font-extrabold text-white">${t.title}</h3>
+              <p class="mt-1.5 text-xs leading-relaxed text-slate-300">${t.hook}</p>
+              <div class="mt-2.5 rounded-lg border border-slate-700/80 bg-slate-950/70 p-2 font-mono text-[10px] text-cyan-200 line-clamp-2">${t.formula}</div>
+            </div>
+            <div class="mt-3 flex gap-2">
+              <button data-ask-id="${t.id}" class="ask-topic-btn flex-1 rounded-xl bg-cyan-500/20 border border-cyan-400/40 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-500/35">🎙️ Explain Now</button>
+              <button data-rev-id="${t.id}" class="rev-topic-btn rounded-xl border px-3 py-2 text-xs font-bold transition ${isDone ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-200' : 'border-amber-400/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/30'}">
+                ${isDone ? 'Done ✓' : '+20 XP'}
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+
+      grid.querySelectorAll('.ask-topic-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = TOPICS.find(x => x.id === btn.dataset.askId);
+          if (t) {
+            switchTab('chat');
+            addUserBubble(t.title + ' explain karo');
+            addJarvisCard(t, state.mode);
+          }
+        });
+      });
+
+      grid.querySelectorAll('.rev-topic-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.revId;
+          if (!state.revisedIds.includes(id)) {
+            state.revisedIds.push(id);
+            addXp(20);
+            saveState();
+            updateProgressUI();
+            renderTopicsGrid();
+            showToast('Topic Revised! +20 XP added, Boss!');
+          }
+        });
+      });
+    }
+
+    function renderChecklist() {
+      const box = document.getElementById('prepChecklistGrid');
+      box.innerHTML = PREP_CHECKLIST.map((item, idx) => {
+        const checked = state.checklistDone.includes(idx);
+        return `
+          <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border p-2.5 text-xs transition ${checked ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-100' : 'border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-cyan-500/40'}">
+            <input type="checkbox" data-chk="${idx}" ${checked ? 'checked' : ''} class="h-4 w-4 accent-emerald-400 rounded" />
+            <span class="${checked ? 'line-through opacity-80' : ''}">${item}</span>
+          </label>`;
+      }).join('');
+
+      box.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const idx = parseInt(cb.dataset.chk, 10);
+          if (cb.checked && !state.checklistDone.includes(idx)) {
+            state.checklistDone.push(idx);
+            addXp(10);
+            showToast('Checklist step complete! +10 XP');
+          } else if (!cb.checked) {
+            state.checklistDone = state.checklistDone.filter(i => i !== idx);
+          }
+          saveState();
+          renderChecklist();
+        });
+      });
+      document.getElementById('checklistProgressText').textContent = `${state.checklistDone.length} / ${PREP_CHECKLIST.length} Done`;
+    }
+
+    function updateProgressUI() {
+      document.getElementById('xpBadge').textContent = `${state.xp} XP`;
+      const rank = state.xp >= 300 ? 'IRON JEE MASTER' : state.xp >= 150 ? 'MARK-VII WARRIOR' : state.xp >= 60 ? 'MARK-III SCHOLAR' : 'MARK-I CADET';
+      document.getElementById('rankBadge').textContent = rank;
+
+      const phy = TOPICS.filter(t => t.subject === 'Physics' && state.revisedIds.includes(t.id)).length;
+      const chem = TOPICS.filter(t => t.subject === 'Chemistry' && state.revisedIds.includes(t.id)).length;
+      const math = TOPICS.filter(t => t.subject === 'Maths' && state.revisedIds.includes(t.id)).length;
+      const total = phy + chem + math;
+
+      document.getElementById('statPhy').textContent = `${phy}/8`;
+      document.getElementById('statChem').textContent = `${chem}/8`;
+      document.getElementById('statMath').textContent = `${math}/8`;
+      document.getElementById('revisedCountText').textContent = `${total} / ${TOPICS.length} Revised`;
+      document.getElementById('revisedProgressBar').style.width = `${Math.round((total / TOPICS.length) * 100)}%`;
+    }
+
+    function addXp(amount) {
+      state.xp += amount;
+      saveState();
+      updateProgressUI();
+    }
+
+    // =========================================================================
+    // 11. STRESS BUSTER: BREATHING & POMODORO
+    // =========================================================================
+    let breathInterval = null;
+    let breathRunning = false;
+
+    function toggleBreathing() {
+      const btn = document.getElementById('toggleBreathBtn');
+      const circle = document.getElementById('breathCircle');
+      const phaseEl = document.getElementById('breathPhaseText');
+      const countEl = document.getElementById('breathCountText');
+
+      if (breathRunning) {
+        clearInterval(breathInterval);
+        breathRunning = false;
+        btn.textContent = 'Start 4-7-8 Cooldown';
+        phaseEl.textContent = 'Ready';
+        countEl.textContent = 'INHALE';
+        circle.style.transform = 'scale(1)';
+        return;
+      }
+
+      breathRunning = true;
+      btn.textContent = 'Stop Cooldown';
+      let step = 0; // 0: Inhale 4s, 1: Hold 7s, 2: Exhale 8s
+      let sec = 4;
+
+      const runTick = () => {
+        if (step === 0) {
+          phaseEl.textContent = 'Inhale Slowly (4s)';
+          circle.style.transform = 'scale(1.28)';
+          countEl.textContent = sec + 's';
+        } else if (step === 1) {
+          phaseEl.textContent = 'Hold Calmly (7s)';
+          circle.style.transform = 'scale(1.28)';
+          countEl.textContent = sec + 's';
+        } else {
+          phaseEl.textContent = 'Exhale Tension (8s)';
+          circle.style.transform = 'scale(0.92)';
+          countEl.textContent = sec + 's';
+        }
+        sec--;
+        if (sec < 0) {
+          step = (step + 1) % 3;
+          sec = step === 0 ? 4 : (step === 1 ? 7 : 8);
+        }
+      };
+      runTick();
+      breathInterval = setInterval(runTick, 1000);
+    }
+
+    let pomoSeconds = 25 * 60;
+    let pomoTimer = null;
+
+    function updatePomoDisplay() {
+      const m = String(Math.floor(pomoSeconds / 60)).padStart(2, '0');
+      const s = String(pomoSeconds % 60).padStart(2, '0');
+      document.getElementById('pomoDisplay').textContent = `${m}:${s}`;
+    }
+
+    // =========================================================================
+    // 12. 60-SECOND JEE RAPID FIRE QUIZ
+    // =========================================================================
+    let quizList = [];
+    let quizIdx = 0;
+    let quizScore = 0;
+    let quizSec = 60;
+    let quizTimer = null;
+
+    function startQuiz() {
+      quizList = state.quizSubj === 'ALL' ? [...QUIZ_BANK] : QUIZ_BANK.filter(q => q.subj === state.quizSubj);
+      quizList = quizList.sort(() => Math.random() - 0.5).slice(0, 6);
+      quizIdx = 0;
+      quizScore = 0;
+      quizSec = 60;
+
+      document.getElementById('quizStartScreen').classList.add('hidden');
+      document.getElementById('quizEndScreen').classList.add('hidden');
+      document.getElementById('quizPlayScreen').classList.remove('hidden');
+
+      clearInterval(quizTimer);
+      quizTimer = setInterval(() => {
+        quizSec--;
+        document.getElementById('quizTimerBadge').textContent = `⏱️ ${quizSec}s`;
+        if (quizSec <= 0) finishQuiz();
+      }, 1000);
+
+      renderQuizQuestion();
+    }
+
+    function renderQuizQuestion() {
+      const item = quizList[quizIdx];
+      if (!item) { finishQuiz(); return; }
+
+      document.getElementById('quizProgressLabel').textContent = `Question ${quizIdx + 1} / ${quizList.length}`;
+      document.getElementById('quizScoreLabel').textContent = `Score: ${quizScore}`;
+      document.getElementById('quizSubjTag').textContent = item.subj;
+      document.getElementById('quizQuestionText').textContent = item.q;
+      document.getElementById('quizFeedbackBox').classList.add('hidden');
+      document.getElementById('nextQuizBtn').classList.add('hidden');
+
+      const optsBox = document.getElementById('quizOptionsBox');
+      optsBox.innerHTML = item.opts.map((opt, i) => `
+        <button data-opt="${i}" class="quiz-opt-btn rounded-xl border border-slate-700 bg-slate-900/80 p-3 text-left text-xs font-semibold text-slate-200 transition hover:border-cyan-400">
+          <span class="mr-2 font-hud text-cyan-400">${String.fromCharCode(65 + i)}.</span> ${opt}
+        </button>`).join('');
+
+      optsBox.querySelectorAll('.quiz-opt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const picked = parseInt(btn.dataset.opt, 10);
+          optsBox.querySelectorAll('.quiz-opt-btn').forEach(b => b.disabled = true);
+          const fb = document.getElementById('quizFeedbackBox');
+          fb.classList.remove('hidden', 'border-emerald-500/40', 'bg-emerald-500/10', 'border-rose-500/40', 'bg-rose-500/10');
+
+          if (picked === item.ans) {
+            btn.classList.add('border-emerald-400', 'bg-emerald-500/25', 'text-emerald-100');
+            quizScore++;
+            addXp(15);
+            fb.classList.add('border-emerald-500/40', 'bg-emerald-500/10', 'text-emerald-100');
+            fb.innerHTML = `✅ <b>Sahi Jawab Boss! (+15 XP)</b><br>${item.exp}`;
+            speakText('Sahi jawab Boss! ' + item.exp);
+          } else {
+            btn.classList.add('border-rose-400', 'bg-rose-500/25', 'text-rose-100');
+            optsBox.querySelectorAll('.quiz-opt-btn')[item.ans].classList.add('border-emerald-400', 'bg-emerald-500/20');
+            fb.classList.add('border-rose-500/40', 'bg-rose-500/10', 'text-rose-100');
+            fb.innerHTML = `❌ <b>Close tha Boss!</b><br>${item.exp}`;
+            speakText('Koi baat nahi Boss. ' + item.exp);
+          }
+          document.getElementById('quizScoreLabel').textContent = `Score: ${quizScore}`;
+          document.getElementById('nextQuizBtn').classList.remove('hidden');
+        });
+      });
+    }
+
+    function finishQuiz() {
+      clearInterval(quizTimer);
+      document.getElementById('quizPlayScreen').classList.add('hidden');
+      document.getElementById('quizEndScreen').classList.remove('hidden');
+      document.getElementById('quizFinalSummary').textContent = `Score: ${quizScore} / ${quizList.length} • Time Left: ${Math.max(0, quizSec)}s`;
+      if (quizScore >= Math.ceil(quizList.length / 2) && typeof confetti === 'function') {
+        confetti({ particleCount: 70, spread: 60, origin: { y: 0.7 } });
+      }
+      speakText(`Mission complete Boss! Aapka score hai ${quizScore} out of ${quizList.length}.`);
+    }
+
+    // =========================================================================
+    // 13. UI HELPERS & EVENT WIRING
+    // =========================================================================
+    function switchTab(tabId) {
+      state.activeTab = tabId;
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
+      document.getElementById(`view-${tabId}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        const active = b.dataset.tab === tabId;
+        b.className = `nav-btn flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${active ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/40' : 'text-slate-400 hover:text-white'}`;
+      });
+      document.querySelectorAll('.nav-btn-mob').forEach(b => {
+        const active = b.dataset.tab === tabId;
+        b.className = `nav-btn-mob flex flex-col items-center gap-0.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold ${active ? 'text-cyan-300 bg-cyan-500/15' : 'text-slate-400'}`;
+      });
+    }
+
+    function updateModePills() {
+      document.querySelectorAll('.mode-pill').forEach(btn => {
+        const active = btn.dataset.mode === state.mode;
+        btn.className = `mode-pill rounded-full border px-3 py-1 text-xs font-bold transition ${active ? 'border-cyan-400 bg-cyan-500/30 text-cyan-100 shadow-[0_0_12px_rgba(0,229,255,0.25)]' : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:text-white'}`;
+      });
+    }
+
+    function updateVaultFilterPills() {
+      document.querySelectorAll('.subj-filter').forEach(b => {
+        const active = b.dataset.subject === state.subjFilter;
+        b.className = `subj-filter rounded-lg border px-3 py-1.5 text-xs font-bold transition ${active ? 'border-cyan-400 bg-cyan-500/25 text-cyan-100' : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:text-white'}`;
+      });
+      document.querySelectorAll('.cls-filter').forEach(b => {
+        const active = b.dataset.cls === state.clsFilter;
+        b.className = `cls-filter rounded-lg border px-2.5 py-1 text-xs font-bold transition ${active ? 'border-amber-400/50 bg-amber-500/25 text-amber-200' : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:text-white'}`;
+      });
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      t.classList.remove('hidden');
+      t.classList.add('flex');
+      setTimeout(() => { t.classList.add('hidden'); t.classList.remove('flex'); }, 2600);
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // Boot App
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      switchTab('chat');
+      updateModePills();
+      updateVaultFilterPills();
+      updateProgressUI();
+      renderTopicsGrid();
+      renderChecklist();
+
+      // Welcome greeting once (no repetition)
+      const chatBox = document.getElementById('chatMessages');
+      chatBox.innerHTML = `
+        <div class="flex justify-start">
+          <div class="max-w-[90%] rounded-2xl rounded-tl-sm border border-cyan-500/30 bg-slate-900/90 p-4 text-xs leading-relaxed text-slate-200 shadow-lg">
+            <div class="mb-1 font-hud text-sm font-extrabold text-cyan-300">🤖 J.E.E.V.I.S. ONLINE, BOSS!</div>
+            <p>Jo topic, doubt ya numerical puchoge, main <b>turant sirf usi exact topic</b> ko detail + last-minute memory trick ke saath samjhaunga — zero mix-up, zero repeat!</p>
+            <p class="mt-1.5 text-amber-300">Try karo: <b>"Bridge Rectifier"</b> vs <b>"Full Wave Rectifier"</b>, ya koi bhi equation/numerical likho!</p>
+          </div>
+        </div>`;
+
+      // Nav tabs
+      document.querySelectorAll('.nav-btn, .nav-btn-mob').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Mode selector
+      document.querySelectorAll('.mode-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.mode = btn.dataset.mode;
+          updateModePills();
+        });
+      });
+
+      // Chat form
+      document.getElementById('chatForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('chatInput');
+        const val = inp.value;
+        inp.value = '';
+        handleUserInput(val, false);
+      });
+
+      // Quick chips & 1-tap voice commands
+      document.querySelectorAll('.quick-chip, .vcmd-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = btn.dataset.prompt || btn.dataset.vcmd;
+          handleUserInput(p, true);
+        });
+      });
+
+      // Mic & Voice buttons
+      document.getElementById('micBtn').addEventListener('click', toggleMic);
+      document.getElementById('inlineMicBtn').addEventListener('click', toggleMic);
+      document.getElementById('stopSpeechBtn').addEventListener('click', () => {
+        stopSpeaking();
+        showToast('Voice stopped.');
+      });
+      document.getElementById('reactorSpeakBtn').addEventListener('click', () => {
+        if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
+          stopSpeaking();
+        } else {
+          speakText('J.E.E.V.I.S. online Boss! Bolo kaunsa topic samjhna hai?', true);
+        }
+      });
+      document.getElementById('closeVoiceBanner').addEventListener('click', () => {
+        document.getElementById('liveVoiceBanner').classList.add('hidden');
+      });
+
+      // Mic language buttons
+      document.querySelectorAll('.mic-lang-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.micLang = btn.dataset.miclang;
+          saveState();
+          document.querySelectorAll('.mic-lang-btn').forEach(b => {
+            const on = b.dataset.miclang === state.micLang;
+            b.className = `mic-lang-btn rounded px-2 py-0.5 ${on ? 'bg-cyan-500/25 font-bold text-cyan-200' : 'bg-slate-800 font-semibold text-slate-400'}`;
+          });
+          showToast(`Mic language set to ${state.micLang}`);
+        });
+      });
+
+      // Auto-speak toggle
+      const autoBtn = document.getElementById('toggleAutoSpeakBtn');
+      const syncAutoLabel = () => {
+        document.getElementById('autoSpeakLabel').textContent = state.autoSpeak ? 'Studio Audio: ON' : 'Studio Audio: OFF';
+      };
+      document.getElementById('quickVoiceTestBtn').addEventListener('click', () => {
+        state.autoSpeak = true;
+        saveState();
+        syncAutoLabel();
+        speakText('J.E.E.V.I.S. Studio Audio online, Boss! Bolo kaunsa Physics, Chemistry ya Maths topic samjhna hai?', true);
+      });
+      syncAutoLabel();
+      autoBtn.addEventListener('click', () => {
+        state.autoSpeak = !state.autoSpeak;
+        if (!state.autoSpeak) stopSpeaking();
+        saveState();
+        syncAutoLabel();
+      });
+
+      // Voice settings modal
+      const modal = document.getElementById('voiceSettingsModal');
+      document.getElementById('openVoiceSettingsBtn').addEventListener('click', () => {
+        loadVoices();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+      document.getElementById('closeVoiceSettingsBtn').addEventListener('click', () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+      document.getElementById('voiceRateRange').addEventListener('input', (e) => {
+        state.voiceRate = parseFloat(e.target.value);
+        document.getElementById('rateValLabel').textContent = state.voiceRate + 'x';
+      });
+      document.getElementById('voicePitchRange').addEventListener('input', (e) => {
+        state.voicePitch = parseFloat(e.target.value);
+        document.getElementById('pitchValLabel').textContent = state.voicePitch;
+      });
+      document.getElementById('voiceSelectDropdown').addEventListener('change', (e) => {
+        state.voiceName = e.target.value;
+        selectedVoiceObj = availableVoices.find(v => v.name === state.voiceName) || null;
+      });
+      document.getElementById('testModalVoiceBtn').addEventListener('click', () => {
+        speakText('Hello Boss! J.E.E.V.I.S. ready for Physics, Chemistry, and Maths.', true);
+      });
+      document.getElementById('downloadAppBtn').addEventListener('click', () => {
+        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'JEEVIS_IronMan_AI.html';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('JEEVIS_IronMan_AI.html downloaded! Chrome me open karo full Mic + Voice ke liye!');
+      });
+
+      document.getElementById('saveVoiceSettingsBtn').addEventListener('click', () => {
+        saveState();
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        showToast('Voice settings saved!');
+      });
+
+      // Vault filters
+      document.querySelectorAll('.subj-filter, .banner-subj-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.subjFilter = btn.dataset.subject || btn.dataset.bannerSubj;
+          updateVaultFilterPills();
+          renderTopicsGrid();
+        });
+      });
+      document.querySelectorAll('.cls-filter').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.clsFilter = btn.dataset.cls;
+          updateVaultFilterPills();
+          renderTopicsGrid();
+        });
+      });
+      document.getElementById('topicSearchInput').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderTopicsGrid();
+      });
+
+      // Stress buster
+      const stressSlider = document.getElementById('stressSlider');
+      const syncStress = () => {
+        const v = parseInt(stressSlider.value, 10);
+        document.getElementById('stressLevelLabel').textContent = `Level ${v} • ${v <= 3 ? 'Chill' : v <= 6 ? 'Manageable' : 'High Alert'}`;
+        document.getElementById('stressAdviceText').textContent = getStressAdviceByLevel(v);
+      };
+      syncStress();
+      stressSlider.addEventListener('input', syncStress);
+      document.getElementById('speakStressAdviceBtn').addEventListener('click', () => {
+        speakText(document.getElementById('stressAdviceText').textContent, true);
+      });
+      document.getElementById('randomRoastBtn').addEventListener('click', () => {
+        const msg = STRESS_ROASTS[state.roastIndex++ % STRESS_ROASTS.length];
+        document.getElementById('stressAdviceText').textContent = msg;
+        speakText(msg, true);
+      });
+      document.getElementById('toggleBreathBtn').addEventListener('click', toggleBreathing);
+
+      // Pomodoro
+      document.getElementById('pomoStartBtn').addEventListener('click', () => {
+        if (pomoTimer) return;
+        pomoTimer = setInterval(() => {
+          pomoSeconds--;
+          updatePomoDisplay();
+          if (pomoSeconds <= 0) {
+            clearInterval(pomoTimer);
+            pomoTimer = null;
+            addXp(30);
+            showToast('25-min Focus Complete! +30 XP');
+            speakText('25 minute focus complete Boss! 30 XP added.');
+          }
+        }, 1000);
+      });
+      document.getElementById('pomoPauseBtn').addEventListener('click', () => {
+        clearInterval(pomoTimer);
+        pomoTimer = null;
+      });
+      document.getElementById('pomoResetBtn').addEventListener('click', () => {
+        clearInterval(pomoTimer);
+        pomoTimer = null;
+        pomoSeconds = 25 * 60;
+        updatePomoDisplay();
+      });
+
+      // Quiz
+      document.querySelectorAll('.qsubj-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.quizSubj = btn.dataset.qsubj;
+          document.querySelectorAll('.qsubj-btn').forEach(b => {
+            const on = b.dataset.qsubj === state.quizSubj;
+            b.className = `qsubj-btn rounded-xl border px-4 py-2 text-xs font-bold ${on ? 'border-cyan-400/60 bg-cyan-500/25 text-cyan-100' : 'border-slate-700 bg-slate-900 text-slate-300'}`;
+          });
+        });
+      });
+      document.getElementById('startQuizBtn').addEventListener('click', startQuiz);
+      document.getElementById('nextQuizBtn').addEventListener('click', () => {
+        quizIdx++;
+        renderQuizQuestion();
+      });
+      document.getElementById('restartQuizBtn').addEventListener('click', startQuiz);
+    });
+  </script>
+</body>
+</html>
